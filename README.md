@@ -1,7 +1,5 @@
 # bubu
 
-![image(]https://github.com/FreeVisionz/bubu/blob/main/assets/bubu-app-icon.svg)
-
 Offline soundboard for Linux with a virtual microphone. Rust/Tauri 2 backend, Svelte 5 + Vite frontend, supports PipeWire and PulseAudio, runs on Wayland and X11. Source: <https://github.com/FreeVisionz/bubu>.
 
 Play sounds into a virtual microphone so Discord, games and voice chat hear them, while you still hear them locally. Everything works without a network connection — there are no update checks, web fonts, CDNs or telemetry.
