@@ -1,6 +1,6 @@
 # bubu
 
-![image]([https://github.com/FreeVisionz/bubu/tree/6e02c2373fbf21dc4b1e4514191927332ac9b4e5/assets](https://github.com/FreeVisionz/bubu/blob/6e02c2373fbf21dc4b1e4514191927332ac9b4e5/assets/bubu-app-icon.svg))
+![image](https://github.com/FreeVisionz/bubu/blob/05645587bc6f414a6b8eccd57e0d62cf9508972d/assets/bubu-app-icon.png)
 
 Offline soundboard for Linux with a virtual microphone. Rust/Tauri 2 backend, Svelte 5 + Vite frontend, supports PipeWire and PulseAudio, runs on Wayland and X11. Source: <https://github.com/FreeVisionz/bubu>.
 
