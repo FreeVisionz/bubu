@@ -1,0 +1,569 @@
+/* Palette sampled from assets/bubu-app-icon.svg: lime backdrop (#a5f10c /
+   #84be0e), cat gray (#afb3bc), charcoal (#414850) and gold eyes (#e6c21a). */
+:root {
+  --bg: #0c0e0a;
+  --panel: #141712;
+  --panel-2: #1c2019;
+  --card: #161a14;
+  --border: rgba(175, 179, 188, 0.2);
+  --border-soft: rgba(175, 179, 188, 0.1);
+  --lime: #a5f10c;
+  --lime-dim: rgba(165, 241, 12, 0.14);
+  --gold: #e6c21a;
+  --gold-dim: rgba(230, 194, 26, 0.14);
+  --text: #f2f4ec;
+  --muted: #b3b8bf;
+  --faint: #8b929b;
+  --field: #0f120d;
+  --shadow: 0 10px 28px rgba(0, 0, 0, 0.45);
+  --radius: 10px;
+  --font: 'Inter', 'Segoe UI', 'Cantarell', system-ui, -apple-system, sans-serif;
+  --mono: ui-monospace, 'JetBrains Mono', 'Cascadia Code', monospace;
+  /* Motion tokens (transitions.dev scale, trimmed to what the UI uses). */
+  --duration-quick: 150ms;
+  --duration-fast: 220ms;
+  --ease-smooth-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-out: ease-out;
+  --dropdown-open-dur: 220ms;
+  --dropdown-close-dur: 150ms;
+  --scale-medium: 0.97;
+  --press-hover-in: 120ms;
+  --press-hover-out: 200ms;
+  --press-dur: 80ms;
+  --press-release: 150ms;
+  --press-scale: 0.97;
+  color-scheme: dark;
+}
+
+:root[data-theme='default'][data-mode='light'] {
+  --bg: #f2f4ea;
+  --panel: #fbfcf6;
+  --panel-2: #eef1e4;
+  --card: #ffffff;
+  --border: rgba(65, 72, 80, 0.22);
+  --border-soft: rgba(65, 72, 80, 0.12);
+  --lime: #568a05;
+  --lime-dim: rgba(132, 190, 14, 0.18);
+  --gold: #8a6d00;
+  --gold-dim: rgba(198, 178, 8, 0.2);
+  --text: #161a12;
+  --muted: #565e63;
+  --faint: #6d757a;
+  --field: #ffffff;
+  --shadow: 0 10px 26px rgba(22, 26, 18, 0.14);
+  color-scheme: light;
+}
+
+/* Alternative themes only change palette variables; layout stays identical. */
+:root[data-theme='ios'] {
+  --bg: #000000;
+  --panel: #1c1c1e;
+  --panel-2: #2c2c2e;
+  --card: #1c1c1e;
+  --border: rgba(255, 255, 255, 0.18);
+  --border-soft: rgba(255, 255, 255, 0.1);
+  --lime: #0a84ff;
+  --lime-dim: rgba(10, 132, 255, 0.18);
+  --gold: #ff9f0a;
+  --gold-dim: rgba(255, 159, 10, 0.16);
+  --text: #f5f5f7;
+  --muted: #a1a1a6;
+  --faint: #8e8e93;
+  --field: #1c1c1e;
+  --shadow: 0 10px 28px rgba(0, 0, 0, 0.55);
+  color-scheme: dark;
+}
+
+:root[data-theme='ios'][data-mode='light'] {
+  --bg: #f2f2f7;
+  --panel: #ffffff;
+  --panel-2: #f2f2f7;
+  --card: #ffffff;
+  --border: rgba(60, 60, 67, 0.24);
+  --border-soft: rgba(60, 60, 67, 0.12);
+  --lime: #007aff;
+  --lime-dim: rgba(0, 122, 255, 0.12);
+  --gold: #ff9500;
+  --gold-dim: rgba(255, 149, 0, 0.14);
+  --text: #1c1c1e;
+  --muted: #48484a;
+  --faint: #8e8e93;
+  --field: #ffffff;
+  --shadow: 0 10px 28px rgba(0, 0, 0, 0.12);
+  color-scheme: light;
+}
+
+:root[data-theme='cyberpunk'] {
+  --bg: #08050f;
+  --panel: #120b1f;
+  --panel-2: #1b1030;
+  --card: #150d26;
+  --border: rgba(0, 229, 255, 0.28);
+  --border-soft: rgba(0, 229, 255, 0.12);
+  --lime: #00f0ff;
+  --lime-dim: rgba(0, 240, 255, 0.12);
+  --gold: #fcee0a;
+  --gold-dim: rgba(252, 238, 10, 0.12);
+  --text: #f2e9ff;
+  --muted: #b9a7d9;
+  --faint: #8e7bb3;
+  --field: #0a0616;
+  --shadow: 0 10px 30px rgba(255, 0, 128, 0.18);
+  color-scheme: dark;
+}
+
+:root[data-theme='cyberpunk'][data-mode='light'] {
+  --bg: #f1e8ff;
+  --panel: #fbf7ff;
+  --panel-2: #eadcff;
+  --card: #ffffff;
+  --border: rgba(91, 33, 150, 0.26);
+  --border-soft: rgba(91, 33, 150, 0.12);
+  --lime: #007c8c;
+  --lime-dim: rgba(0, 161, 184, 0.14);
+  --gold: #b45309;
+  --gold-dim: rgba(250, 204, 21, 0.22);
+  --text: #1b0f2e;
+  --muted: #513d70;
+  --faint: #6e5a8a;
+  --field: #ffffff;
+  --shadow: 0 10px 28px rgba(91, 33, 150, 0.16);
+  color-scheme: light;
+}
+
+:root[data-theme='catppuccin'] {
+  --bg: #11111b;
+  --panel: #181825;
+  --panel-2: #313244;
+  --card: #1e1e2e;
+  --border: rgba(205, 214, 244, 0.22);
+  --border-soft: rgba(205, 214, 244, 0.1);
+  --lime: #a6e3a1;
+  --lime-dim: rgba(166, 227, 161, 0.14);
+  --gold: #f9e2af;
+  --gold-dim: rgba(249, 226, 175, 0.14);
+  --text: #cdd6f4;
+  --muted: #a6adc8;
+  --faint: #7f849c;
+  --field: #11111b;
+  --shadow: 0 10px 28px rgba(0, 0, 0, 0.45);
+  color-scheme: dark;
+}
+
+:root[data-theme='catppuccin'][data-mode='light'] {
+  --bg: #eff1f5;
+  --panel: #e6e9ef;
+  --panel-2: #dce0e8;
+  --card: #ffffff;
+  --border: rgba(76, 79, 105, 0.22);
+  --border-soft: rgba(76, 79, 105, 0.12);
+  --lime: #40a02b;
+  --lime-dim: rgba(64, 160, 43, 0.16);
+  --gold: #df8e1d;
+  --gold-dim: rgba(223, 142, 29, 0.16);
+  --text: #4c4f69;
+  --muted: #5c5f77;
+  --faint: #7c7f93;
+  --field: #ffffff;
+  --shadow: 0 10px 28px rgba(76, 79, 105, 0.16);
+  color-scheme: light;
+}
+
+:root[data-theme='gruvbox'] {
+  --bg: #1d2021;
+  --panel: #282828;
+  --panel-2: #3c3836;
+  --card: #32302f;
+  --border: rgba(235, 219, 178, 0.22);
+  --border-soft: rgba(235, 219, 178, 0.12);
+  --lime: #b8bb26;
+  --lime-dim: rgba(184, 187, 38, 0.16);
+  --gold: #fabd2f;
+  --gold-dim: rgba(250, 189, 47, 0.16);
+  --text: #ebdbb2;
+  --muted: #d5c4a1;
+  --faint: #a89984;
+  --field: #1d2021;
+  --shadow: 0 10px 28px rgba(0, 0, 0, 0.45);
+  color-scheme: dark;
+}
+
+:root[data-theme='gruvbox'][data-mode='light'] {
+  --bg: #fbf1c7;
+  --panel: #f2e5bc;
+  --panel-2: #ebdbb2;
+  --card: #fbf1c7;
+  --border: rgba(60, 56, 54, 0.24);
+  --border-soft: rgba(60, 56, 54, 0.12);
+  --lime: #79740e;
+  --lime-dim: rgba(152, 151, 26, 0.2);
+  --gold: #b57614;
+  --gold-dim: rgba(215, 153, 33, 0.2);
+  --text: #3c3836;
+  --muted: #504945;
+  --faint: #665c54;
+  --field: #fbf1c7;
+  --shadow: 0 10px 28px rgba(60, 56, 54, 0.18);
+  color-scheme: light;
+}
+
+:root[data-theme='windows10'] {
+  --bg: #1f1f1f;
+  --panel: #2b2b2b;
+  --panel-2: #333333;
+  --card: #252525;
+  --border: rgba(255, 255, 255, 0.18);
+  --border-soft: rgba(255, 255, 255, 0.09);
+  --lime: #4cc2ff;
+  --lime-dim: rgba(76, 194, 255, 0.14);
+  --gold: #ffb900;
+  --gold-dim: rgba(255, 185, 0, 0.14);
+  --text: #ffffff;
+  --muted: #c7c7c7;
+  --faint: #9a9a9a;
+  --field: #1a1a1a;
+  --shadow: 0 10px 28px rgba(0, 0, 0, 0.45);
+  color-scheme: dark;
+}
+
+:root[data-theme='windows10'][data-mode='light'] {
+  --bg: #f0f0f0;
+  --panel: #ffffff;
+  --panel-2: #e6e6e6;
+  --card: #ffffff;
+  --border: rgba(0, 0, 0, 0.2);
+  --border-soft: rgba(0, 0, 0, 0.1);
+  --lime: #0078d4;
+  --lime-dim: rgba(0, 120, 212, 0.14);
+  --gold: #b25f00;
+  --gold-dim: rgba(194, 156, 0, 0.18);
+  --text: #000000;
+  --muted: #333333;
+  --faint: #5f5f5f;
+  --field: #ffffff;
+  --shadow: 0 10px 28px rgba(0, 0, 0, 0.14);
+  color-scheme: light;
+}
+
+:root[data-theme='windows11'] {
+  --bg: #202020;
+  --panel: #2c2c2c;
+  --panel-2: #333333;
+  --card: #272727;
+  --border: rgba(255, 255, 255, 0.16);
+  --border-soft: rgba(255, 255, 255, 0.08);
+  --lime: #60cdff;
+  --lime-dim: rgba(96, 205, 255, 0.14);
+  --gold: #fce100;
+  --gold-dim: rgba(252, 225, 0, 0.14);
+  --text: #ffffff;
+  --muted: #c7c7c7;
+  --faint: #9a9a9a;
+  --field: #1c1c1c;
+  --shadow: 0 10px 28px rgba(0, 0, 0, 0.5);
+  color-scheme: dark;
+}
+
+:root[data-theme='windows11'][data-mode='light'] {
+  --bg: #f3f3f3;
+  --panel: #fbfbfb;
+  --panel-2: #f0f0f0;
+  --card: #ffffff;
+  --border: rgba(0, 0, 0, 0.16);
+  --border-soft: rgba(0, 0, 0, 0.08);
+  --lime: #005fb8;
+  --lime-dim: rgba(0, 95, 184, 0.12);
+  --gold: #9d5d00;
+  --gold-dim: rgba(157, 93, 0, 0.12);
+  --text: #1a1a1a;
+  --muted: #5c5c5c;
+  --faint: #767676;
+  --field: #ffffff;
+  --shadow: 0 10px 28px rgba(0, 0, 0, 0.14);
+  color-scheme: light;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#app {
+  height: 100%;
+  margin: 0;
+}
+
+body {
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--font);
+  font-size: 14px;
+  line-height: 1.35;
+  overflow: hidden;
+  -webkit-font-smoothing: antialiased;
+  transition:
+    background-color var(--duration-fast) var(--ease-out),
+    color var(--duration-fast) var(--ease-out);
+}
+
+img {
+  -webkit-user-drag: none;
+  user-select: none;
+}
+
+button,
+input {
+  font: inherit;
+  color: inherit;
+  transition:
+    background-color var(--press-hover-out) ease,
+    border-color var(--press-hover-out) ease,
+    color var(--press-hover-out) ease;
+}
+
+button {
+  cursor: pointer;
+}
+
+button:disabled {
+  cursor: default;
+  opacity: 0.45;
+}
+
+:focus-visible {
+  outline: 2px solid var(--lime);
+  outline-offset: 2px;
+}
+
+::selection {
+  background: var(--lime-dim);
+}
+
+/* Visible scrollbars: the trough is transparent so the panel background shows
+   through unchanged, and the thumb uses lime from the app icon. */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: color-mix(in srgb, var(--lime) 60%, transparent) transparent;
+}
+
+*::-webkit-scrollbar {
+  width: 12px;
+  height: 12px;
+  background: transparent;
+}
+
+*::-webkit-scrollbar-button {
+  display: none;
+  width: 0;
+  height: 0;
+}
+
+*::-webkit-scrollbar-thumb {
+  background-color: color-mix(in srgb, var(--lime) 60%, transparent);
+  border: 3px solid transparent;
+  border-radius: 9px;
+  background-clip: padding-box;
+}
+
+*::-webkit-scrollbar-thumb:hover {
+  background-color: var(--lime);
+  background-clip: padding-box;
+}
+
+*::-webkit-scrollbar-track,
+*::-webkit-scrollbar-corner {
+  background: transparent;
+}
+
+.panel {
+  background: var(--panel);
+  border: 1px solid var(--border-soft);
+  border-radius: var(--radius);
+  transition:
+    background-color var(--duration-fast) var(--ease-out),
+    border-color var(--duration-fast) var(--ease-out);
+}
+
+/* Shared outlined button, matching the wireframe language */
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 7px 13px;
+  border-radius: 7px;
+  border: 1px solid var(--border);
+  background: transparent;
+  color: var(--text);
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  transition:
+    border-color var(--press-hover-out) ease,
+    background-color var(--press-hover-out) ease,
+    color var(--press-hover-out) ease,
+    transform var(--press-release) var(--ease-smooth-out);
+}
+
+.btn:hover:not(:disabled) {
+  border-color: var(--lime);
+  background: var(--lime-dim);
+  transition-duration: var(--press-hover-in), var(--press-hover-in), var(--press-hover-in), var(--press-release);
+}
+
+.btn:active:not(:disabled) {
+  transform: translateY(1px) scale(var(--press-scale));
+  transition-duration: var(--press-hover-in), var(--press-hover-in), var(--press-hover-in), var(--press-dur);
+}
+
+.btn.gold,
+.btn.danger {
+  border-color: color-mix(in srgb, var(--gold) 70%, transparent);
+  color: var(--gold);
+}
+
+.btn.gold:hover:not(:disabled),
+.btn.danger:hover:not(:disabled) {
+  border-color: var(--gold);
+  background: var(--gold-dim);
+}
+
+.btn.accent {
+  border-color: color-mix(in srgb, var(--lime) 70%, transparent);
+  color: var(--lime);
+}
+
+.btn.accent:hover:not(:disabled) {
+  border-color: var(--lime);
+  background: var(--lime-dim);
+}
+
+.btn.small {
+  padding: 5px 10px;
+  font-size: 11px;
+}
+
+.btn.active,
+.btn.capturing {
+  border-color: var(--gold);
+  color: var(--gold);
+  background: var(--gold-dim);
+}
+
+.btn-icon {
+  width: 15px;
+  height: 15px;
+  flex: none;
+}
+
+/* Compact square icon button used by the toolbar, sound cards and theme menu. */
+.icon-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  flex: none;
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: transparent;
+  color: var(--muted);
+  transition:
+    border-color var(--press-hover-out) ease,
+    background-color var(--press-hover-out) ease,
+    color var(--press-hover-out) ease,
+    transform var(--press-release) var(--ease-smooth-out);
+}
+
+.icon-btn:hover:not(:disabled) {
+  border-color: var(--lime);
+  color: var(--lime);
+  background: var(--lime-dim);
+  transition-duration: var(--press-hover-in), var(--press-hover-in), var(--press-hover-in), var(--press-release);
+}
+
+.icon-btn:active:not(:disabled) {
+  transform: translateY(1px) scale(var(--press-scale));
+  transition-duration: var(--press-hover-in), var(--press-hover-in), var(--press-hover-in), var(--press-dur);
+}
+
+.icon-btn.active {
+  border-color: color-mix(in srgb, var(--lime) 70%, transparent);
+  color: var(--lime);
+  background: var(--lime-dim);
+}
+
+.icon-btn.danger {
+  border-color: color-mix(in srgb, var(--gold) 70%, transparent);
+  color: var(--gold);
+}
+
+.icon-btn.danger:hover:not(:disabled) {
+  border-color: var(--gold);
+  color: var(--gold);
+  background: var(--gold-dim);
+}
+
+.icon-btn.capturing {
+  border-color: var(--gold);
+  color: var(--gold);
+  background: var(--gold-dim);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--gold) 25%, transparent);
+}
+
+.icon-btn.small {
+  width: 28px;
+  height: 28px;
+  border-radius: 7px;
+}
+
+.icon-btn svg {
+  width: 18px;
+  height: 18px;
+  display: block;
+}
+
+.icon-btn.small svg {
+  width: 15px;
+  height: 15px;
+}
+
+.chip {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 7px;
+  border-radius: 5px;
+  border: 1px solid var(--border);
+  background: var(--panel-2);
+  color: var(--muted);
+  font-family: var(--mono);
+  font-size: 10.5px;
+  letter-spacing: 0.03em;
+  white-space: nowrap;
+  max-width: 150px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  transition:
+    background-color var(--duration-fast) var(--ease-out),
+    border-color var(--duration-fast) var(--ease-out),
+    color var(--duration-fast) var(--ease-out);
+}
+
+.chip.accent {
+  border-color: color-mix(in srgb, var(--lime) 55%, transparent);
+  color: var(--lime);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.001ms !important;
+  }
+}

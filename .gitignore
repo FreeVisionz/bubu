@@ -1,0 +1,9 @@
+/target
+/dist
+/node_modules
+*.wav
+*.mp3
+src-tauri/target
+src-tauri/gen
+src-tauri/icons/source.png
+.DS_Store
