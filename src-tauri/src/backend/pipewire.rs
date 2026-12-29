@@ -720,7 +720,7 @@ fn reconcile(shared: &Rc<Shared>) {
         };
 
         let mut playback_desired = Vec::with_capacity(st.playback_attachments.len());
-        for (&node, _) in &st.playback_attachments {
+        for &node in st.playback_attachments.keys() {
             let desired = if st.nodes.contains_key(&node) {
                 if let Some(sink) = st.sink_id {
                     let from = sorted_ports_of(&st, node, true);
@@ -736,7 +736,7 @@ fn reconcile(shared: &Rc<Shared>) {
         }
 
         let mut recording_desired = Vec::with_capacity(st.recording_attachments.len());
-        for (&node, _) in &st.recording_attachments {
+        for &node in st.recording_attachments.keys() {
             let desired = if st.nodes.contains_key(&node) {
                 if let Some(mic) = st.mic_id {
                     let from = sorted_ports_of(&st, mic, true);

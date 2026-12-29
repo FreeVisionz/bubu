@@ -8,7 +8,7 @@
   import type { AppInfo, AppState, BackendPref, ImportOutcome, NowPlaying, Settings, Sound, Theme } from './lib/api';
   import SoundItem from './lib/components/SoundItem.svelte';
   import SettingsPanel from './lib/components/SettingsPanel.svelte';
-  import iconUrl from './assets/bubu-app-icon.svg';
+  import iconUrl from '../assets/bubu-app-icon.svg';
 
   const AUDIO_EXTENSIONS = ['mp3', 'wav', 'flac', 'ogg', 'oga', 'opus', 'mka', 'mkv', 'm4a', 'aac', 'mp4', 'caf', 'aiff', 'webm'];
   const BACKEND_LABELS: Record<BackendPref, string> = {

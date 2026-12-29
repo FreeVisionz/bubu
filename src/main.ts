@@ -13,6 +13,4 @@ window.addEventListener(
   { capture: true },
 );
 
-const app = mount(App, { target: document.getElementById('app')! });
-
-export default app;
+mount(App, { target: document.getElementById('app')! });

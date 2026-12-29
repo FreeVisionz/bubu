@@ -14,6 +14,7 @@ use std::path::Path;
 ///   WebProcess and removes JIT code pages (the UI has no CPU-heavy JS).
 /// - `GTK_OVERLAY_SCROLLING=0`: keep the library/settings scrollbars visible
 ///   and draggable instead of using auto-hiding overlay indicators.
+///
 /// Every variable is only set when the user has not already set it.
 pub fn configure() {
     set_if_unset("GTK_OVERLAY_SCROLLING", "0");
