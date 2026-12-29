@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component type="desktop-application">
+  <id>io.github.freevisionz.bubu</id>
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>MIT</project_license>
+  <name>bubu</name>
+  <summary>Soundboard with a virtual microphone for Linux</summary>
+  <developer id="io.github.freevisionz">
+    <name>FreeVisionz</name>
+  </developer>
+  <launchable type="desktop-id">io.github.freevisionz.bubu.desktop</launchable>
+  <url type="homepage">https://github.com/FreeVisionz/bubu</url>
+  <url type="bugtracker">https://github.com/FreeVisionz/bubu/issues</url>
+  <content_rating type="oars-1.1"/>
+  <supports>
+    <control>keyboard</control>
+    <control>pointing</control>
+  </supports>
+  <description>
+    <p>bubu is an offline soundboard for Linux that plays audio clips into a virtual microphone using PipeWire or PulseAudio.</p>
+    <ul>
+      <li>Create virtual sink and microphone devices with optional voice passthrough.</li>
+      <li>Attach apps that are using the microphone or playing audio.</li>
+      <li>Play sounds with global keyboard hotkeys and manage a local audio library.</li>
+    </ul>
+  </description>
+  <releases>
+    <release version="0.1.0" date="2026-12-29"/>
+  </releases>
+</component>

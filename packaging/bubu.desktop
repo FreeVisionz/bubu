@@ -1,0 +1,9 @@
+[Desktop Entry]
+Categories=AudioVideo;Audio;Music;
+Comment=Soundboard with a virtual microphone for Linux
+Exec=bubu
+StartupWMClass=bubu
+Icon=bubu
+Name=bubu
+Terminal=false
+Type=Application

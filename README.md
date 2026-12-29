@@ -1,6 +1,6 @@
 # bubu
 
-Offline soundboard for Linux with a virtual microphone. Rust/Tauri 2 backend, Svelte 5 + Vite frontend, supports PipeWire and PulseAudio, runs on Wayland and X11.
+Offline soundboard for Linux with a virtual microphone. Rust/Tauri 2 backend, Svelte 5 + Vite frontend, supports PipeWire and PulseAudio, runs on Wayland and X11. Source: <https://github.com/FreeVisionz/bubu>.
 
 Play sounds into a virtual microphone so Discord, games and voice chat hear them, while you still hear them locally. Everything works without a network connection — there are no update checks, web fonts, CDNs or telemetry.
 
@@ -31,11 +31,11 @@ Runtime:
 - GTK 3 and WebKitGTK 4.1
 - For global hotkeys: read access to `/dev/input/event*` (kernel permission; often granted by udev/logind session ACLs or `input` group membership). bubu needs no root helper, no systemd service and no device writes; without read access it reports the hotkey backend as unavailable.
 
-Build (Arch names): `base-devel rust nodejs npm webkit2gtk-4.1 libpulse pkgconf` (PipeWire, PulseAudio and evdev headers are pulled by the crates; `libpipewire-0.3` and `alsa` dev packages may be needed depending on distro).
+Build (Arch names): `base-devel rust nodejs npm webkit2gtk-4.1 libsoup3 libpipewire libpulse pkgconf` (add `libayatana-appindicator` only when building Tauri `.deb`/`.rpm` bundles; Tauri's CLI probes appindicator even though bubu uses `linux-ksni`). Other distros need the equivalent WebKitGTK 4.1, GTK 3, libsoup 3, libpulse and libpipewire development packages.
 
 ## Build & run
 
-Install frontend dependencies once: `npm install`.
+Install frontend dependencies once: `npm ci` (uses the committed lockfile).
 
 **Optimized production binary** (recommended for daily use; this is the release build):
 
@@ -44,7 +44,7 @@ npx tauri build --no-bundle
 ./src-tauri/target/release/bubu
 ```
 
-`--no-bundle` writes the self-contained optimized binary (`opt-level = "s"`, LTO, one codegen unit, `panic = "abort"`, stripped) without needing Debian packaging tools. On distributions with `dpkg-deb`, `npm run tauri build` additionally bundles a `.deb` installer.
+`--no-bundle` writes the self-contained optimized binary (`opt-level = "s"`, LTO, one codegen unit, `panic = "abort"`, stripped). Without `--no-bundle`, Tauri also builds the Linux bundles configured in `tauri.conf.json`: `.deb`, `.rpm` and `.AppImage` under `src-tauri/target/release/bundle/`. Use `npx tauri build --bundles deb` (or `rpm`, `appimage`) to build one; the first AppImage build downloads Tauri's Linux tools. Release artifacts should be built on Ubuntu 22.04/Debian 12 for older-glibc compatibility. See [docs/PACKAGING.md](docs/PACKAGING.md) for package contents, install paths, Flatpak/Flathub, AUR, and the GitHub release flow.
 
 **Debug build** — for development and reproducing issues before touching release behavior:
 
@@ -60,7 +60,7 @@ Checks:
 npm run check              # svelte-check (0 errors/warnings)
 npm run build              # Vite production build of the frontend
 cd src-tauri && cargo test # 51 unit tests (streaming/ring/early-EOF/cancel/stall, 10-min cap, mixer bounds, PCM cache, tracker, key map, folder walk, symlink/config/report hardening, timeout runner, routing, diagnostics…)
-cd src-tauri && cargo check
+cd src-tauri && cargo clippy --all-targets -- -D warnings
 ```
 
 ## Usage
@@ -104,6 +104,8 @@ src-tauri/src/
   hotkeys/evdev.rs         read-only keyboard listener
   hotkeys/x11.rs           XGrabKey fallback
   hotkeys/mod.rs           binding state + listener selection
+packaging/                 freedesktop desktop entry and AppStream metainfo for AUR/Flatpak
+docs/PACKAGING.md          Linux packaging guide: deb/rpm/AppImage, Flatpak, AUR, releases
 ```
 
 Design choices worth knowing:
@@ -123,3 +125,7 @@ Design choices worth knowing:
 - PulseAudio backend requires `pactl` at runtime; each invocation times out after 3 s and is killed as a process group.
 - Folder import accepts at most 500 audio files, depth 8 and 1000 directories per pick; larger trees return an explanatory error instead of stalling the UI.
 - Decoded streams are capped at 10 minutes; long clips are stream-validated at import (CPU only, memory bounded) and validated files are fully decoded before being accepted, so broken files never enter the library. Imported source files over 1 GiB are rejected. **REFRESH** invalidates cached PCM so externally replaced files are re-read and re-probed.
+
+## License
+
+bubu is released under the MIT license; see [LICENSE](LICENSE).
