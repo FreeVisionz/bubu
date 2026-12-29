@@ -47,6 +47,8 @@ pub struct StateDto {
     pub backend: BackendState,
     pub hotkeys: HotkeyStatus,
     pub now_playing: Vec<NowPlaying>,
+    /// True inside a Flatpak sandbox; native PipeWire is intentionally hidden.
+    pub flatpak: bool,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -441,6 +443,7 @@ impl AppState {
             backend: self.backend_state(),
             hotkeys: self.hotkeys.status(),
             now_playing: self.tracker.snapshot(),
+            flatpak: backend::running_in_flatpak(),
         }
     }
 

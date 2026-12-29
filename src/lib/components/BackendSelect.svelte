@@ -9,18 +9,24 @@
     { id: 'pipewire', label: 'PipeWire', description: 'Native low-latency PipeWire engine' },
     { id: 'pulseaudio', label: 'PulseAudio', description: 'PulseAudio engine via pactl / libpulse' },
   ];
+  const FLATPAK_OPTIONS: BackendOption[] = [
+    { id: 'auto', label: 'Auto', description: 'PulseAudio via the Flatpak sandbox' },
+    { id: 'pulseaudio', label: 'PulseAudio', description: 'PulseAudio engine via pactl / libpulse' },
+  ];
 
   let {
     value,
     onChange,
     disabled = false,
     pending = false,
+    flatpak = false,
     onRestart,
   }: {
     value: BackendPref;
     onChange: (value: BackendPref) => void | Promise<void>;
     disabled?: boolean;
     pending?: boolean;
+    flatpak?: boolean;
     onRestart?: () => void;
   } = $props();
 
@@ -29,7 +35,8 @@
   let trigger = $state<HTMLButtonElement>();
   let menu = $state<HTMLDivElement>();
 
-  const current = $derived(OPTIONS.find((option) => option.id === value) ?? OPTIONS[0]);
+  const options = $derived(flatpak ? FLATPAK_OPTIONS : OPTIONS);
+  const current = $derived(options.find((option) => option.id === value) ?? options[0]);
 
   function focusOption(index: 'active' | 'first' | 'last' = 'active') {
     void tick().then(() => {
@@ -158,7 +165,7 @@
         inert={!open}
         onkeydown={onMenuKeyDown}
       >
-        {#each OPTIONS as option (option.id)}
+        {#each options as option (option.id)}
           <button
             type="button"
             class={{ 'backend-option': true, active: value === option.id }}

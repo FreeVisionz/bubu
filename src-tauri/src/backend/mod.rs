@@ -2,7 +2,7 @@ pub mod pipewire;
 pub mod pulse;
 
 use std::io::Read;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::process::{Command, Output, Stdio};
 use std::thread;
 use std::time::{Duration, Instant};
@@ -181,7 +181,30 @@ fn pactl_alive() -> bool {
         .unwrap_or(false)
 }
 
+/// Flatpak's sandbox has no scoped PipeWire permission: exposing
+/// `$XDG_RUNTIME_DIR/pipewire-0` would give the app the entire daemon graph
+/// (including other apps' camera/screencast nodes). Flatpak therefore uses the
+/// sandboxed PulseAudio socket, which PipeWire hosts provide via pipewire-pulse.
+pub fn running_in_flatpak() -> bool {
+    Path::new("/.flatpak-info").exists()
+}
+
+fn pulse_session() -> Result<BackendKind, String> {
+    let runtime = runtime_dir();
+    let pulse_socket = runtime.as_ref().map(|d| d.join("pulse/native").exists()).unwrap_or(false);
+    if pulse_socket || std::env::var_os("PULSE_SERVER").is_some() || pactl_alive() {
+        return Ok(BackendKind::PulseAudio);
+    }
+    Err("No PipeWire or PulseAudio session was found (looked for pipewire-0 and pulse/native in XDG_RUNTIME_DIR)".into())
+}
+
 pub fn detect_backend(pref: &str) -> Result<BackendKind, String> {
+    if running_in_flatpak() {
+        if pref == "pipewire" {
+            return Err("Native PipeWire is disabled in the Flatpak sandbox; use Auto or PulseAudio".into());
+        }
+        return pulse_session();
+    }
     match pref {
         "pipewire" => Ok(BackendKind::PipeWire),
         "pulseaudio" => Ok(BackendKind::PulseAudio),
@@ -195,11 +218,7 @@ fn auto_detect() -> Result<BackendKind, String> {
     if pipewire_socket || std::env::var_os("PIPEWIRE_REMOTE").is_some() {
         return Ok(BackendKind::PipeWire);
     }
-    let pulse_socket = runtime.as_ref().map(|d| d.join("pulse/native").exists()).unwrap_or(false);
-    if pulse_socket || std::env::var_os("PULSE_SERVER").is_some() || pactl_alive() {
-        return Ok(BackendKind::PulseAudio);
-    }
-    Err("No PipeWire or PulseAudio session was found (looked for pipewire-0 and pulse/native in XDG_RUNTIME_DIR)".into())
+    pulse_session()
 }
 
 pub fn start_backend(cfg: StartConfig, kind: BackendKind) -> Result<Box<dyn AudioBackend>, String> {

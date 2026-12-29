@@ -67,6 +67,8 @@ export interface AppState {
   backend: BackendState;
   hotkeys: HotkeyState;
   now_playing: NowPlaying[];
+  /** True inside a Flatpak sandbox; native PipeWire is unavailable. */
+  flatpak: boolean;
 }
 
 export type AppKind = 'playback' | 'recording';

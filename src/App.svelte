@@ -925,6 +925,7 @@
             backendBusy={backendBusy}
             backendPending={snap.settings.backend !== snap.backend.preference}
             appsBusy={appsBusy}
+            flatpak={snap.flatpak}
             onpatch={patchSettings}
             onvolumes={changeVolumes}
             onbindstop={toggleBindStop}

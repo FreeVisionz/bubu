@@ -12,10 +12,10 @@ finish-args:
   - --socket=pulseaudio
   - --device=input
   - --talk-name=org.kde.StatusNotifierWatcher
-  # Optional: uncomment to enable the native PipeWire backend. This exposes
-  # the entire PipeWire daemon socket and should only be used if reviewers
-  # accept the broader permission.
-  # - --filesystem=xdg-run/pipewire-0
+  # Native PipeWire is intentionally not granted: xdg-run/pipewire-0 exposes
+  # the whole PipeWire graph (including camera/screencast nodes). bubu in
+  # Flatpak uses the sandboxed PulseAudio socket, which PipeWire hosts provide
+  # through pipewire-pulse, and hides the native PipeWire option.
 
 sdk-extensions:
   - org.freedesktop.Sdk.Extension.rust-stable
@@ -36,9 +36,9 @@ modules:
   - name: bubu
     buildsystem: simple
     sources:
-      - type: archive
-        url: https://github.com/FreeVisionz/bubu/archive/refs/tags/v0.1.0.tar.gz
-        sha256: 8949e2f07d16447af117c465e24fbecc5b41159aa9874ac9e414fa7d94a08477
+      - type: git
+        url: https://github.com/FreeVisionz/bubu.git
+        tag: v0.1.0
       - cargo-sources.json
       - node-sources.json
     build-commands:

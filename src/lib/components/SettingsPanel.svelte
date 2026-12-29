@@ -11,6 +11,7 @@
     backendBusy,
     backendPending,
     appsBusy,
+    flatpak,
     onpatch,
     onvolumes,
     onbindstop,
@@ -28,6 +29,7 @@
     backendBusy: boolean;
     backendPending: boolean;
     appsBusy: string | null;
+    flatpak: boolean;
     onpatch: (patch: Partial<Settings>) => void;
     onvolumes: (local: number, remote: number) => void;
     onbindstop: () => void;
@@ -142,6 +144,7 @@
         onChange={onbackend}
         disabled={backendBusy}
         pending={backendPending}
+        {flatpak}
         onRestart={onbackendrestart}
       />
     </div>

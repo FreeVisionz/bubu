@@ -52,6 +52,10 @@ impl Default for Settings {
 
 impl Settings {
     pub fn normalize(&mut self) {
+        self.normalize_for_environment(crate::backend::running_in_flatpak());
+    }
+
+    fn normalize_for_environment(&mut self, flatpak: bool) {
         self.local_volume = self.local_volume.min(100);
         self.remote_volume = self.remote_volume.min(100);
         // Migrate configs written before light/dark became a separate `mode`:
@@ -69,6 +73,11 @@ impl Settings {
             self.mode = "dark".into();
         }
         if !matches!(self.backend.as_str(), "auto" | "pipewire" | "pulseaudio") {
+            self.backend = "auto".into();
+        }
+        // Flatpak has no narrow PipeWire socket permission; migrate any saved
+        // native PipeWire choice to Auto (which uses the PulseAudio socket).
+        if flatpak && self.backend == "pipewire" {
             self.backend = "auto".into();
         }
     }
@@ -213,6 +222,16 @@ mod tests {
                 assert_eq!(s.mode, mode);
             }
         }
+    }
+
+    #[test]
+    fn flatpak_normalizes_native_pipewire_preference_to_auto() {
+        let mut flatpak = Settings { backend: "pipewire".into(), ..Settings::default() };
+        flatpak.normalize_for_environment(true);
+        assert_eq!(flatpak.backend, "auto");
+        let mut host = Settings { backend: "pipewire".into(), ..Settings::default() };
+        host.normalize_for_environment(false);
+        assert_eq!(host.backend, "pipewire");
     }
 
     #[test]
