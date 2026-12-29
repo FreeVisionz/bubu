@@ -21,10 +21,10 @@ optimized binary.
 
 ### Build baseline
 
-Release artifacts are built on **Ubuntu 24.04** (glibc 2.39). The resulting
-binary requires `GLIBC_2.39`, so prebuilt packages run on Ubuntu 24.04+, Debian
-13+, Fedora 40+ and current Arch/CachyOS; build from source on older
-distributions.
+Tauri `.deb`/`.rpm`/AppImage release artifacts are built on **Ubuntu 24.04**
+(glibc 2.39). The resulting binary requires `GLIBC_2.39`; installation was
+tested on Ubuntu 24.04 and Fedora 41, and Debian 13+/Fedora 40+/current
+Arch/CachyOS should also work. Build from source on older distributions.
 
 Ubuntu 22.04 / Debian 12 cannot build the current dependencies: their
 `libpipewire-0.3-dev` (0.3.48) headers are too old for the `pipewire` 0.10 /
@@ -39,7 +39,7 @@ build):
 sudo apt-get install -y build-essential pkg-config patchelf rpm cpio \
   libwebkit2gtk-4.1-dev libsoup-3.0-dev libpipewire-0.3-dev libpulse-dev \
   libgtk-3-dev libgdk-pixbuf-2.0-dev libcairo2-dev libglib2.0-dev libssl-dev \
-  librsvg2-dev libayatana-appindicator-dev libxdo-dev clang libclang-dev \
+  librsvg2-dev libayatana-appindicator3-dev libxdo-dev clang libclang-dev \
   libfuse2 desktop-file-utils
 ```
 
@@ -127,10 +127,9 @@ dpkg-deb -c bubu_0.1.0_amd64.deb
 
 ## RPM (`.rpm`)
 
-The Tauri RPM bundle was built without a host `rpm` command in the Ubuntu
-container; Tauri's bundled RPM tooling produced
-`bubu-0.1.0-1.x86_64.rpm`. `desktop-file-validate` passed after installation on
-Fedora 41.
+Built on Ubuntu 24.04 with `rpm`/`rpmbuild` installed in the build container,
+`bubu-0.1.0-1.x86_64.rpm` installed cleanly and passed
+`desktop-file-validate` after installation on Fedora 41.
 
 ```bash
 sudo dnf install ./bubu-0.1.0-1.x86_64.rpm

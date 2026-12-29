@@ -6,7 +6,7 @@ Play sounds into a virtual microphone so Discord, games and voice chat hear them
 
 ## Download
 
-Release binaries are on the [v0.1.0 release page](https://github.com/FreeVisionz/bubu/releases/tag/v0.1.0): `.deb` (Ubuntu 24.04+/Debian 13+), `.rpm` (Fedora 40+/openSUSE), `.AppImage`, single-file Flatpak bundle (GNOME Platform 51 runtime) and an Arch package built with the AUR recipe. Every asset was installed/launched and tested before upload; see [docs/PACKAGING.md](docs/PACKAGING.md#verified-builds-v010).
+Release binaries are on the [v0.1.0 release page](https://github.com/FreeVisionz/bubu/releases/tag/v0.1.0): `.deb` (tested on Ubuntu 24.04; Debian 13+ expected), `.rpm` (tested on Fedora 41), `.AppImage`, single-file Flatpak bundle (GNOME Platform 51 runtime) and an Arch package built with the AUR recipe. Every asset was installed/launched and tested before upload; see [docs/PACKAGING.md](docs/PACKAGING.md#verified-builds-v010).
 
 ## Features
 
