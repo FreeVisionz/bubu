@@ -22,6 +22,6 @@ pkgbase = bubu
 	optdepends = pipewire-pulse: PulseAudio-compatible session for PipeWire
 	optdepends = pulseaudio: PulseAudio backend
 	source = bubu-0.1.0.tar.gz::https://github.com/FreeVisionz/bubu/archive/refs/tags/v0.1.0.tar.gz
-	sha256sums = 8949e2f07d16447af117c465e24fbecc5b41159aa9874ac9e414fa7d94a08477
+	sha256sums = 3025e78fd1ae2a33305c34a5c39f39405312960c5f8d6728faffa93bf1996f78
 
 pkgname = bubu

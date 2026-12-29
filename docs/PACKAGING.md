@@ -1,7 +1,7 @@
 # Linux packaging
 
 Packaging reference for bubu: Debian, RPM, AppImage, Flatpak and AUR. The
-Tauri configuration builds the first three; Flatpak and AUR recipes live in
+Tauri configuration builds deb/rpm/AppImage; Flatpak and AUR recipes live in
 `packaging/`. Release `v0.1.0` assets are published at
 <https://github.com/FreeVisionz/bubu/releases/tag/v0.1.0>.
 
@@ -11,7 +11,7 @@ Tauri configuration builds the first three; Flatpak and AUR recipes live in
 | --- | --- | --- | --- |
 | Debian | Tauri bundler | `npx tauri build --bundles deb` | `bubu_0.1.0_amd64.deb` (3.2 MiB) |
 | RPM | Tauri bundler | `npx tauri build --bundles rpm` | `bubu-0.1.0-1.x86_64.rpm` (3.2 MiB) |
-| AppImage | Tauri bundler + linuxdeploy | `npx tauri build --bundles appimage` | `bubu_0.1.0_amd64.AppImage` (79.7 MiB) |
+| AppImage | Tauri bundler + fallback step | `npx tauri build --bundles appimage && packaging/appimage/add-host-fallbacks.sh` | `bubu_0.1.0_amd64.AppImage` (82 MiB) |
 | Flatpak | `flatpak-builder` | `packaging/flatpak/io.github.freevisionz.bubu.yml` | `io.github.freevisionz.bubu-x86_64.flatpak` (2.5 MiB) |
 | AUR | `makepkg` | `packaging/aur/PKGBUILD` | `bubu-0.1.0-1-x86_64.pkg.tar.zst` (3.5 MiB) |
 
@@ -21,35 +21,39 @@ optimized binary.
 
 ### Build baseline
 
-Tauri `.deb`/`.rpm`/AppImage release artifacts are built on **Ubuntu 24.04**
-(glibc 2.39). The resulting binary requires `GLIBC_2.39`; installation was
-tested on Ubuntu 24.04 and Fedora 41, and Debian 13+/Fedora 40+/current
-Arch/CachyOS should also work. Build from source on older distributions.
+Tauri release bundles are built on **Ubuntu 24.04** (glibc 2.39). The binary
+requires `GLIBC_2.39`; installation was tested on Ubuntu 24.04 and Fedora 41,
+and Debian 13+/Fedora 40+/current Arch/CachyOS should also work. Build from
+source on older distributions.
 
 Ubuntu 22.04 / Debian 12 cannot build the current dependencies: their
-`libpipewire-0.3-dev` (0.3.48) headers are too old for the `pipewire` 0.10 /
-`libspa` 0.10 crates used by bubu and fail with struct-field errors in
-`libspa`. Ubuntu 24.04 ships PipeWire 1.0.5 and WebKitGTK 4.1 and builds
-cleanly; Debian 13 and newer Fedora/Arch releases are suitable alternatives.
+`libpipewire-0.3-dev` (0.3.48) headers are too old for `pipewire`/`libspa`
+0.10 and fail with struct-field errors. Ubuntu 24.04 ships PipeWire 1.0.5 and
+WebKitGTK 4.1 and builds cleanly; Debian 13 and newer Fedora/Arch releases are
+suitable alternatives.
 
-Required build packages on Ubuntu 24.04 (names as installed for the verified
-build):
+Required Ubuntu 24.04 build packages (verified set):
 
 ```bash
 sudo apt-get install -y build-essential pkg-config patchelf rpm cpio \
   libwebkit2gtk-4.1-dev libsoup-3.0-dev libpipewire-0.3-dev libpulse-dev \
   libgtk-3-dev libgdk-pixbuf-2.0-dev libcairo2-dev libglib2.0-dev libssl-dev \
   librsvg2-dev libayatana-appindicator3-dev libxdo-dev clang libclang-dev \
-  libfuse2 desktop-file-utils
+  libfuse2 desktop-file-utils pulseaudio-utils
 ```
 
-Node 22+ and Rust stable are required (the verified build used Node 22 and
-Rust 1.101). `npm ci` uses the committed lockfiles.
+`pulseaudio-utils` supplies `pactl` for the AppImage fallback step. Node 22+
+and Rust stable are required (verified with Node 22 and Rust 1.101).
 
 ```bash
 npm ci
 npx tauri build --bundles deb,rpm,appimage
+packaging/appimage/add-host-fallbacks.sh
 ```
+
+The last command is required for release AppImages: Tauri's linuxdeploy output
+excludes host libraries per the AppImage excludelist; the script makes a
+minimal, fallback-only bundle (see the AppImage section).
 
 ### Install paths
 
@@ -64,14 +68,13 @@ npx tauri build --bundles deb,rpm,appimage
 
 `packaging/bubu.desktop` and `packaging/io.github.freevisionz.bubu.metainfo.xml`
 are shared by Flatpak and AUR; both pass `desktop-file-validate` and
-`appstreamcli validate --no-net`. Tauri generates its own desktop file and
-icons for deb/rpm/AppImage.
+`appstreamcli validate --no-net`.
 
 ### Library dependencies
 
-`readelf -d` on the release binary lists these shared libraries:
+`readelf -d` on the release binary lists:
 
-- `libwebkit2gtk-4.1`, `libjavascriptcoregtk-4.1`, `libsoup-3.0` (WebKitGTK)
+- `libwebkit2gtk-4.1`, `libjavascriptcoregtk-4.1`, `libsoup-3.0`
 - `libgtk-3`, `libgdk-3`, `libgdk_pixbuf-2.0`, `libcairo`, `libgio-2.0`,
   `libglib-2.0`, `libgobject-2.0`
 - `libpipewire-0.3`, `libpulse-simple`, `libpulse`
@@ -79,45 +82,57 @@ icons for deb/rpm/AppImage.
 
 `tauri.conf.json` adds direct runtime dependencies:
 
-- `.deb`: `libpulse0`, `libpipewire-0.3-0 | libpipewire-0.3-0t64`,
-  `libsoup-3.0-0` (Tauri also adds `libwebkit2gtk-4.1-0`, `libgtk-3-0` and an
-  unused `libayatana-appindicator3-1` because the `tray-icon` feature is
-  enabled; bubu uses `linux-ksni`, not libappindicator)
-- `.rpm`: `libpulse-simple.so.0()(64bit)`, `libpipewire-0.3.so.0()(64bit)`,
-  `libsoup-3.0.so.0()(64bit)` plus Tauri defaults (`libwebkit2gtk-4.1`,
-  `libgtk-3`, `libayatana-appindicator3`)
+- `.deb`: `libpulse0`, `pulseaudio-utils`, `libpipewire-0.3-0 | libpipewire-0.3-0t64`,
+  `libsoup-3.0-0`; Tauri also adds `libwebkit2gtk-4.1-0`, `libgtk-3-0` and
+  `libayatana-appindicator3-1` (the last is unused because bubu uses
+  `linux-ksni`).
+- `.rpm`: `libpulse-simple.so.0()(64bit)`, `pulseaudio-utils`,
+  `libpipewire-0.3.so.0()(64bit)`, `libsoup-3.0.so.0()(64bit)` plus Tauri
+  defaults `libwebkit2gtk-4.1`, `libgtk-3`, `libayatana-appindicator3`.
 
-`pactl` comes from `libpulse` on Arch and `libpulse0` on Debian/Ubuntu; it is
-used only by the PulseAudio backend and diagnostics. Evdev hotkeys need read
-access to `/dev/input/event*` (logind ACL or `input` group); packages do not
-add that access automatically (Flatpak uses `--device=input`).
+`pactl` is in `libpulse` on Arch, but in `pulseaudio-utils` on Debian/Ubuntu
+and Fedora; deb/rpm now depend on `pulseaudio-utils` explicitly. Native
+PipeWire also needs the host PipeWire client configuration
+(`/usr/share/pipewire/client.conf`, supplied by the `pipewire` package on
+Ubuntu/Fedora and by `pipewire` on Arch). Systems using only PulseAudio fall
+back to the PulseAudio backend and do not need that config.
+
+Evdev hotkeys need read access to `/dev/input/event*` (logind ACL or `input`
+group). Packages do not grant that access automatically; Flatpak uses
+`--device=input`.
 
 ## Verified builds (v0.1.0)
 
-All five formats below were built and tested before attaching to GitHub
-Releases.
+All five formats below were built from tag `v0.1.0` and tested before upload.
 
 | Format | Built | Test environment | Result |
 | --- | --- | --- | --- |
-| Debian | Ubuntu 24.04 container | Fresh Ubuntu 24.04 container (`apt install ./bubu.deb`) | Installed `bubu 0.1.0`; launched under Xvfb, window found. No audio server in container, so audio-backend banner was expected. |
-| RPM | Ubuntu 24.04 container | Fresh Fedora 41 container (`dnf install ./bubu.rpm`) | Installed; `desktop-file-validate` passed; launched under Xvfb, window found. No audio server in container. |
-| AppImage | Ubuntu 24.04 container | (1) Current Arch/CachyOS host under X11; (2) Ubuntu 24.04 builder container with desktop libs | (1) Launched, loaded a WAV clip, clicked playback and captured the UI in **PLAYING** state on native PipeWire; (2) Launched under Xvfb, window found. FUSE mount is unavailable in the sandbox, so `APPIMAGE_EXTRACT_AND_RUN=1` / `--appimage-extract-and-run` was used. |
-| Flatpak | `flatpak-builder` 1.4.12, GNOME Platform/SDK 51 | Current host, Flatpak 1.18.6, native Wayland | Bundle installed/launched; sandbox `pactl info` succeeded and `/dev/input/event*` was visible; UI showed `Backend: PulseAudio` (Auto in sandbox), `Hotkeys: evdev`; virtual keyboard hotkey played a WAV clip (UI captured **PLAYING**). |
-| AUR | Arch/CachyOS host, `makepkg 7.1.0` | Same Arch/CachyOS host from extracted package | `makepkg` built package, ran `check()` (51 tests passed), `namcap` reported only `libgcc detected and implicitly satisfied`; extracted binary launched under native Wayland with `Backend: PipeWire` and `Hotkeys: evdev`. |
+| Debian | Ubuntu 24.04 container | Fresh Ubuntu 24.04 container; `apt install ./bubu.deb`; host `/run/user/1000` mounted; Xvfb/X11 | Installed `bubu 0.1.0`, `pactl` present via `pulseaudio-utils`; **both backends played** a 12.8 s WAV clip with UI captured in `PLAYING` state: native PipeWire and PulseAudio (PipeWire host config package installed in container). |
+| RPM | Ubuntu 24.04 container | Fresh Fedora 41 container; `dnf install ./bubu.rpm`; host runtime dir mounted; Xvfb/X11 | Installed; `desktop-file-validate` passed; `pulseaudio-utils` pulled; **both PipeWire and PulseAudio playback** verified in UI (`PLAYING`). |
+| AppImage | Ubuntu 24.04 container + fallback script | (1) Minimal Ubuntu 24.04 container with only `libegl1 libgl1 xvfb dbus` (no host PipeWire/fribidi/harfbuzz/fontconfig/pactl); (2) Arch host with PipeWire; (3) container with host PulseAudio socket and no host `pactl` | (1) Launched and window opened via fallback libraries; (2) played a WAV clip on PipeWire (`PLAYING`); (3) played via bundled `pactl` on PulseAudio (`PLAYING`) with no host `pactl`. |
+| Flatpak | `flatpak-builder` 1.4.12, GNOME Platform/SDK 51 | Flatpak 1.18.6, Wayland + fallback X11 | Bundle built offline from pinned git source; installed and launched; no `--filesystem=xdg-run/pipewire-0` grant; legacy `backend: pipewire` config normalized to `Auto`; UI dropdown shows only Auto/PulseAudio; backend `PulseAudio`; virtual keyboard `Num 7` hotkey played clip (`PLAYING`); `/dev/input/event*` visible. |
+| AUR | Arch/CachyOS host, `makepkg 7.1.0` | Full `makepkg` build from tag tarball; extracted package launch with PipeWire | `npm run check` + `cargo test --frozen` (**52 tests**) passed; `namcap` only reports `libgcc detected and implicitly satisfied`; extracted binary launched and played a WAV clip (`PLAYING`) on PipeWire. |
 
-Deb/RPM launch tests used `dbus-run-session` + `xvfb-run`; audio playback was
-verified in AppImage, Flatpak and AUR runs where an audio server was available.
+Container tests mounted the host's PipeWire/PulseAudio runtime socket so the
+installed package talked to a real audio server; the deb/rpm containers had no
+desktop environment and were driven under Xvfb with xdotool/xwd. `pipewire`
+was installed in those containers to provide `/usr/share/pipewire/client.conf`
+(the host already had a PipeWire session). Test audio nodes/modules on the host
+server were cleaned up after the runs.
 
 ## Debian (`.deb`)
 
-Built from tag `v0.1.0`:
+From tag `v0.1.0`:
 
 - `/usr/bin/bubu`
 - `/usr/share/applications/bubu.desktop`
 - `/usr/share/icons/hicolor/{32x32,128x128,256x256@2,512x512}/apps/bubu.png`
 - `/usr/share/doc/bubu/copyright`
-- `/usr/lib/bubu/gstreamer-1.0/libgsttauriasset.so` (Tauri asset plugin; kept
-  even with `bundleMediaFramework: false`)
+- `/usr/lib/bubu/gstreamer-1.0/libgsttauriasset.so` (Tauri asset plugin)
+
+`Depends` includes `libpulse0`, `pulseaudio-utils`,
+`libpipewire-0.3-0 | libpipewire-0.3-0t64`, `libsoup-3.0-0`,
+`libwebkit2gtk-4.1-0`, `libgtk-3-0`, `libayatana-appindicator3-1`.
 
 ```bash
 sudo apt install ./bubu_0.1.0_amd64.deb
@@ -127,57 +142,63 @@ dpkg-deb -c bubu_0.1.0_amd64.deb
 
 ## RPM (`.rpm`)
 
-Built on Ubuntu 24.04 with `rpm`/`rpmbuild` installed in the build container,
-`bubu-0.1.0-1.x86_64.rpm` installed cleanly and passed
-`desktop-file-validate` after installation on Fedora 41.
+Built on Ubuntu 24.04 with `rpm`/`rpmbuild` and installed on Fedora 41.
 
 ```bash
 sudo dnf install ./bubu-0.1.0-1.x86_64.rpm
-# or: sudo zypper install ./bubu-0.1.0-1.x86_64.rpm
 rpm -qR bubu
 ```
 
 ## AppImage
 
-`bubu_0.1.0_amd64.AppImage` is an executable; no installation into `/usr` is
-performed.
+The verified AppImage is rebuilt after Tauri's build by
+`packaging/appimage/add-host-fallbacks.sh`:
+
+```bash
+npx tauri build --bundles appimage
+packaging/appimage/add-host-fallbacks.sh
+```
+
+What the script does and why:
+
+- AppImage's excludelist normally requires the host to provide
+  `libpipewire-0.3.so.0`, `libfribidi.so.0`, `libharfbuzz.so.0`,
+  `libfreetype.so.6` and `libfontconfig.so.1`. Instead of blindly bundling them
+  in `usr/lib` (which would override newer host libraries), the script places a
+  copy in `usr/lib/host-fallbacks/<library>/` and injects an `AppRun` hook that
+  adds only the directories for libraries missing on the host (`ldconfig -p`).
+  Host-provided versions always win.
+- It bundles `pactl` in `/usr/bin/pactl` (plus missing non-core dependencies
+  such as `libsndfile`) and prepends `/usr/bin` in `AppRun`, so the PulseAudio
+  backend works on hosts without `pulseaudio-utils`.
+- It repackages the AppDir with Tauri's cached `linuxdeploy-plugin-appimage`.
+
+Remaining host requirements (from the AppImage excludelist, not bundled because
+they must match the host kernel/GPU/graphics stack): glibc, EGL/OpenGL/NVIDIA
+drivers, and the X11/Wayland display libraries. Font files are still provided
+by the host (the fallback `libfontconfig` loads host font config when present).
 
 ```bash
 chmod +x bubu_0.1.0_amd64.AppImage
 ./bubu_0.1.0_amd64.AppImage
 # Hosts without FUSE 2:
 ./bubu_0.1.0_amd64.AppImage --appimage-extract-and-run
+# Or: APPIMAGE_EXTRACT_AND_RUN=1 ./bubu_0.1.0_amd64.AppImage
 ```
 
-Notes:
+`bundle.linux.appimage.bundleMediaFramework` stays `false`; bubu decodes audio
+with Symphonia, not GStreamer. The `GStreamer element appsink not found` log
+line is harmless. There is no desktop-integration step.
 
-- The AppImage bundles WebKitGTK/GTK libraries. AppImage's standard
-  excludelist omits `libpipewire-0.3.so.0`, `libfribidi.so.0` and graphics
-  (`libEGL`/`libGL`) libraries, so a normal desktop stack with PipeWire is
-  required on the host; a minimal container without those libraries fails to
-  start. Installing `libpipewire-0.3-0`, `libgtk-3-0t64`, `libegl1` and
-  `libgl1` (or a desktop environment) satisfies the test environment.
-- The runtime still needs a PipeWire or PulseAudio session; `pactl` is needed
-  for the PulseAudio backend. Evdev hotkeys read the host `/dev/input/event*`.
-- `bundle.linux.appimage.bundleMediaFramework` is `false`: bubu decodes audio
-  with Symphonia, not GStreamer. A harmless `GStreamer element appsink not
-  found` message can appear on hosts without the WebKit GStreamer plugins; UI
-  and audio playback work.
-- `bundle.linux.appimage.files` includes `/usr/share/licenses/bubu/LICENSE`.
-- There is no desktop-integration step; icons and a `.desktop` entry are only
-  installed if an AppImage launcher extracts them.
+## Flatpak
 
-## Flatpak / Flathub
+App ID: `io.github.freevisionz.bubu`. Files in `packaging/flatpak/`:
 
-App ID: `io.github.freevisionz.bubu` (GitHub-hosted naming scheme). The
-verified recipe is in `packaging/flatpak/`:
-
-- `io.github.freevisionz.bubu.yml` — manifest
+- `io.github.freevisionz.bubu.yml` — manifest (pinned git tag/commit)
 - `cargo-sources.json` — generated from `src-tauri/Cargo.lock`
 - `node-sources.json` — generated from `package-lock.json`
 
-Regenerate the source snapshots when lockfiles change (using
-<https://github.com/flatpak/flatpak-builder-tools>):
+Regenerate sources when lockfiles change:
 
 ```bash
 flatpak-node-generator --no-requests-cache \
@@ -186,13 +207,33 @@ python3 flatpak-builder-tools/cargo/flatpak-cargo-generator.py \
   src-tauri/Cargo.lock -o packaging/flatpak/cargo-sources.json
 ```
 
+### Permissions: PulseAudio only, no broad PipeWire grant
+
+Flatpak has no scoped PipeWire permission: a connected client on
+`xdg-run/pipewire-0` sees and can link the whole PipeWire graph (including
+other apps' camera/screencast nodes), and even `:ro` does not restrict a Unix
+socket connection. The manifest therefore does **not** request
+`--filesystem=xdg-run/pipewire-0`. Inside Flatpak:
+
+- `Auto` and `PulseAudio` use `--socket=pulseaudio` (provided by
+  pipewire-pulse on PipeWire desktops).
+- The native PipeWire backend is disabled: Rust normalizes a saved
+  `backend: "pipewire"` config to `auto`, `detect_backend` refuses an explicit
+  PipeWire request in Flatpak, and the backend dropdown hides the PipeWire
+  option.
+- Display: `--share=ipc`, `--socket=wayland`, `--socket=fallback-x11`,
+  `--device=dri`.
+- Hotkeys: `--device=input` (Flatpak 1.15.6+/1.16+); host permissions still
+  apply.
+- Tray: `--talk-name=org.kde.StatusNotifierWatcher` for ksni.
+- No `--share=network`.
+
 ### Extensions and build
 
 GNOME Platform/SDK 51 is based on freedesktop SDK 26.08. With
-`flatpak-builder` 1.4.12, install the Rust, Node and LLVM SDK extensions
-matching the freedesktop base branch (`26.08`); without the matching branch
-`flatpak-builder` reports the extension as not installed even though the
-manifest uses plain extension IDs:
+`flatpak-builder` 1.4.12, install matching extensions (plain names work in the
+manifest once the 26.08 branch is installed; otherwise flatpak-builder falsely
+asks for branch 51):
 
 ```bash
 flatpak install --user -y flathub \
@@ -202,16 +243,8 @@ flatpak install --user -y flathub \
   org.freedesktop.Sdk.Extension.llvm23//26.08
 ```
 
-`llvm23` supplies `libclang.so` for `bindgen` (needed by `pipewire-sys` /
-`libspa-sys`); the manifest sets `LIBCLANG_PATH=/usr/lib/sdk/llvm23/lib`.
-`rust-stable`, `node24` and `llvm23` are added to `sdk-extensions` and their
-`bin` directories to `append-path`.
-
-The manifest builds from the GitHub tag tarball (SHA-256 pinned), runs offline
-(`CARGO_NET_OFFLINE=true`, `npm_config_offline=true`), builds with
-`./node_modules/.bin/tauri build --no-bundle`, and installs the binary,
-desktop file, icons (standard `256x256` path), AppStream metadata and license
-under `/app`. Verified build and bundle export:
+`llvm23` supplies `libclang.so` for `bindgen`; `LIBCLANG_PATH` points at
+`/usr/lib/sdk/llvm23/lib`.
 
 ```bash
 flatpak-builder --user --force-clean --disable-rofiles-fuse --disable-cache \
@@ -227,52 +260,28 @@ flatpak install --user ./io.github.freevisionz.bubu-x86_64.flatpak
 flatpak run --user io.github.freevisionz.bubu
 ```
 
-### Sandbox permissions and limitations
-
-- Display/GPU: `--share=ipc`, `--socket=wayland`, `--socket=fallback-x11`,
-  `--device=dri`.
-- Audio: `--socket=pulseaudio`. The default `Auto` mode selects PulseAudio in
-  the sandbox because `pipewire-0` is not exposed; this was verified with
-  `pactl info` and UI playback.
-- Optional native PipeWire backend: add
-  `--filesystem=xdg-run/pipewire-0` to `finish-args`. That exposes the entire
-  PipeWire daemon socket (including other apps' camera/screencast nodes);
-  without it, explicitly selecting PipeWire in settings fails inside Flatpak
-  (explicit preference does not auto-fall back). Keep the safer default for
-  Flathub unless reviewers accept the broader permission.
-- Hotkeys: `--device=input` exposes `/dev/input` (Flatpak 1.15.6+/1.16+); host
-  device permissions still apply. Verified in Flatpak 1.18.6: virtual keyboard
-  device was visible in the sandbox and `Num 7` hotkey played a clip.
-- Tray: `--talk-name=org.kde.StatusNotifierWatcher` for ksni
-  StatusNotifierItem. No `tray-icon` temp-directory permission is needed with
-  ksni.
-- No `--share=network`: the app stays offline.
-
-Flathub submission (not submitted yet): fork `flathub/flathub`, use its
-`new-pr` branch, add the manifest + generated source JSONs + tests, add a
-public screenshot URL to the metainfo, and open a PR against `new-pr`.
-Flathub builds without network; the generated `cargo-sources.json` and
-`node-sources.json` are already in this repo for that review.
+Flathub submission is not done. For submission, fork `flathub/flathub`, use
+the `new-pr` branch, add the manifest + generated source JSONs + tests + public
+screenshot, and open a PR. Native PipeWire inside Flatpak is not offered
+because the only available permission is the broad whole-graph socket.
 
 ## AUR (Arch Linux)
 
-Files are in `packaging/aur/`:
+Files in `packaging/aur/`: `PKGBUILD`, `.SRCINFO`, `LICENSE` (0BSD for the AUR
+packaging files; upstream is MIT). Verified with `makepkg 7.1.0` on
+Arch/CachyOS:
 
-- `PKGBUILD` — source build from the `v0.1.0` tag tarball
-- `.SRCINFO` — generated with `makepkg --printsrcinfo`
-- `LICENSE` — 0BSD for the AUR packaging files (upstream bubu is MIT)
-
-Package names: `bubu` (source, provided here), `bubu-bin` (prebuilt binary
-from GitHub Release; requires `-bin` suffix) and `bubu-git` (VCS; use
-`pkgver()`). `bubu` `depends` matches the libraries from `readelf -d` and
-`desktop-file-utils`/`gcc-libs` were removed after `namcap` flagged them as
-unneeded (`pactl` is in `libpulse`; `libayatana-appindicator` is not needed
-because bubu uses `linux-ksni`). `makedepends=('rust' 'nodejs' 'npm')`, and
-the build uses `./node_modules/.bin/tauri build --no-bundle`; `check()` runs
-`npm run check` and `cargo test --frozen` (51 tests). The package installs
-standard `256x256` icons, the desktop file, AppStream metadata and license.
-
-Built and checked on Arch/CachyOS with `makepkg 7.1.0`:
+- `source` is the `v0.1.0` GitHub tag tarball; SHA-256
+  `3025e78fd1ae2a33305c34a5c39f39405312960c5f8d6728faffa93bf1996f78`
+- `depends`: `cairo`, `gdk-pixbuf2`, `glib2`, `glibc`, `gtk3`,
+  `hicolor-icon-theme`, `libpipewire`, `libpulse`, `libsoup3`,
+  `webkit2gtk-4.1` (`libpulse` supplies `pactl`; `desktop-file-utils` and
+  `gcc-libs` were removed after `namcap` flagged them unneeded)
+- `optdepends`: `pipewire`, `pipewire-pulse`, `pulseaudio`
+- `makedepends`: `rust`, `nodejs`, `npm`
+- `check()` runs `npm run check` and `cargo test --frozen` (**52 tests**)
+- `package()` installs `/usr/bin/bubu`, desktop file, standard `256x256`
+  icons, AppStream metadata and `/usr/share/licenses/bubu/LICENSE`
 
 ```bash
 cd packaging/aur
@@ -280,15 +289,9 @@ makepkg --printsrcinfo > .SRCINFO
 SRCDEST=/path/to/sources PKGDEST=/path/to/out makepkg -f --cleanbuild --noconfirm
 namcap PKGBUILD
 namcap bubu-*.pkg.tar.zst
-# Only remaining namcap note: "libgcc detected and implicitly satisfied".
 ```
 
-The package contains `/usr/bin/bubu` (stripped), desktop entry, icons,
-metainfo and `/usr/share/licenses/bubu/LICENSE`. The extracted binary was
-tested on the Arch host: launched under Wayland with `Backend: PipeWire` and
-`Hotkeys: evdev`.
-
-Publishing to AUR requires an AUR account and SSH key (not done here):
+Publishing to AUR requires an AUR account and SSH key (not done):
 
 ```bash
 git -c init.defaultBranch=master clone ssh://aur@aur.archlinux.org/bubu.git
@@ -299,29 +302,19 @@ git commit -m "Initial package release: bubu 0.1.0-1"
 git push origin master
 ```
 
-Regenerate `.SRCINFO` whenever metadata changes and update `pkgver`/checksum
-with each upstream tag (`updpkgsums PKGBUILD`). The AUR rejects packages
-already in official repos and requires an `x86_64` package. The AUR package
-was built locally but **not submitted**.
+Regenerate `.SRCINFO` after metadata changes and update `pkgver`/checksum with
+each tag (`updpkgsums PKGBUILD`).
 
 ## GitHub release flow
 
 Current release: <https://github.com/FreeVisionz/bubu/releases/tag/v0.1.0>
-with verified `deb`, `rpm`, `AppImage`, `.flatpak` and AUR `.pkg.tar.zst`
-assets plus `SHA256SUMS`.
+contains the tested `.deb`, `.rpm`, AppImage, `.flatpak`, AUR `.pkg.tar.zst`
+and `SHA256SUMS`.
 
-For future releases:
+For future releases, tag tested source, build on Ubuntu 24.04 with the
+commands above, build/test Flatpak + AUR, then:
 
 ```bash
-# Tag tested source, push tag
-git tag -a v0.2.0 -m "bubu 0.2.0"
-git push origin v0.2.0
-
-# Build deb/rpm/AppImage on Ubuntu 24.04 (container or CI)
-npx tauri build --bundles deb,rpm,appimage
-
-# Build Flatpak and AUR package using the recipes above, test each,
-# then generate SHA256SUMS and publish:
 gh release create v0.2.0 \
   src-tauri/target/release/bundle/deb/*.deb \
   src-tauri/target/release/bundle/rpm/*.rpm \
@@ -331,9 +324,8 @@ gh release create v0.2.0 \
   SHA256SUMS --title "bubu 0.2.0" --notes "…"
 ```
 
-Update the Flatpak archive URL/SHA-256 and AUR source checksum when bumping
-versions. Release assets must be built and tested before upload; do not ship
-artifacts from a rolling host for users on older distributions.
+Update the Flatpak `tag`/`commit`, AUR checksum, README/doc test notes and
+release notes each release.
 
 ## References
 

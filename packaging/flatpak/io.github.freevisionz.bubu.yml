@@ -39,6 +39,7 @@ modules:
       - type: git
         url: https://github.com/FreeVisionz/bubu.git
         tag: v0.1.0
+        commit: 4546d1be51431ffeaa58a71636641d8bc3107ea5
       - cargo-sources.json
       - node-sources.json
     build-commands:
