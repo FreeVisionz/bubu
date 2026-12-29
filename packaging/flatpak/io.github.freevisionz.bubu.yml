@@ -1,0 +1,55 @@
+id: io.github.freevisionz.bubu
+runtime: org.gnome.Platform
+runtime-version: '51'
+sdk: org.gnome.Sdk
+command: bubu
+
+finish-args:
+  - --share=ipc
+  - --socket=wayland
+  - --socket=fallback-x11
+  - --device=dri
+  - --socket=pulseaudio
+  - --device=input
+  - --talk-name=org.kde.StatusNotifierWatcher
+  # Optional: uncomment to enable the native PipeWire backend. This exposes
+  # the entire PipeWire daemon socket and should only be used if reviewers
+  # accept the broader permission.
+  # - --filesystem=xdg-run/pipewire-0
+
+sdk-extensions:
+  - org.freedesktop.Sdk.Extension.rust-stable
+  - org.freedesktop.Sdk.Extension.node24
+  - org.freedesktop.Sdk.Extension.llvm23
+
+build-options:
+  append-path: /usr/lib/sdk/rust-stable/bin:/usr/lib/sdk/node24/bin:/usr/lib/sdk/llvm23/bin
+  env:
+    CARGO_HOME: /run/build/bubu/cargo
+    CARGO_NET_OFFLINE: 'true'
+    XDG_CACHE_HOME: /run/build/bubu/flatpak-node/cache
+    npm_config_cache: /run/build/bubu/flatpak-node/npm-cache
+    npm_config_offline: 'true'
+    LIBCLANG_PATH: /usr/lib/sdk/llvm23/lib
+
+modules:
+  - name: bubu
+    buildsystem: simple
+    sources:
+      - type: archive
+        url: https://github.com/FreeVisionz/bubu/archive/refs/tags/v0.1.0.tar.gz
+        sha256: 8949e2f07d16447af117c465e24fbecc5b41159aa9874ac9e414fa7d94a08477
+      - cargo-sources.json
+      - node-sources.json
+    build-commands:
+      - npm ci --offline
+      - ./node_modules/.bin/tauri build --no-bundle
+      - install -Dm755 src-tauri/target/release/bubu /app/bin/bubu
+      - install -Dm644 packaging/bubu.desktop /app/share/applications/io.github.freevisionz.bubu.desktop
+      - sed -i 's/^Icon=.*/Icon=io.github.freevisionz.bubu/' /app/share/applications/io.github.freevisionz.bubu.desktop
+      - install -Dm644 packaging/io.github.freevisionz.bubu.metainfo.xml /app/share/metainfo/io.github.freevisionz.bubu.metainfo.xml
+      - install -Dm644 src-tauri/icons/32x32.png /app/share/icons/hicolor/32x32/apps/io.github.freevisionz.bubu.png
+      - install -Dm644 src-tauri/icons/128x128.png /app/share/icons/hicolor/128x128/apps/io.github.freevisionz.bubu.png
+      - install -Dm644 src-tauri/icons/128x128@2x.png /app/share/icons/hicolor/256x256/apps/io.github.freevisionz.bubu.png
+      - install -Dm644 src-tauri/icons/icon.png /app/share/icons/hicolor/512x512/apps/io.github.freevisionz.bubu.png
+      - install -Dm644 LICENSE /app/share/licenses/bubu/LICENSE

@@ -4,6 +4,10 @@ Offline soundboard for Linux with a virtual microphone. Rust/Tauri 2 backend, Sv
 
 Play sounds into a virtual microphone so Discord, games and voice chat hear them, while you still hear them locally. Everything works without a network connection — there are no update checks, web fonts, CDNs or telemetry.
 
+## Download
+
+Release binaries are on the [v0.1.0 release page](https://github.com/FreeVisionz/bubu/releases/tag/v0.1.0): `.deb` (Ubuntu 24.04+/Debian 13+), `.rpm` (Fedora 40+/openSUSE), `.AppImage`, single-file Flatpak bundle (GNOME Platform 51 runtime) and an Arch package built with the AUR recipe. Every asset was installed/launched and tested before upload; see [docs/PACKAGING.md](docs/PACKAGING.md#verified-builds-v010).
+
 ## Features
 
 - **Virtual microphone** — creates `bubu Virtual Sink`, `bubu Virtual Microphone` and a microphone loopback so your real voice + soundboard audio are mixed into the mic apps select. Toggle *Microphone in virtual mic* to pass your voice through or send only sounds.
@@ -31,7 +35,7 @@ Runtime:
 - GTK 3 and WebKitGTK 4.1
 - For global hotkeys: read access to `/dev/input/event*` (kernel permission; often granted by udev/logind session ACLs or `input` group membership). bubu needs no root helper, no systemd service and no device writes; without read access it reports the hotkey backend as unavailable.
 
-Build (Arch names): `base-devel rust nodejs npm webkit2gtk-4.1 libsoup3 libpipewire libpulse pkgconf` (add `libayatana-appindicator` only when building Tauri `.deb`/`.rpm` bundles; Tauri's CLI probes appindicator even though bubu uses `linux-ksni`). Other distros need the equivalent WebKitGTK 4.1, GTK 3, libsoup 3, libpulse and libpipewire development packages.
+Build (Arch names): `base-devel rust nodejs npm webkit2gtk-4.1 libsoup3 libpipewire libpulse pkgconf clang` (add `libayatana-appindicator` only when building Tauri `.deb`/`.rpm` bundles; Tauri's CLI probes appindicator even though bubu uses `linux-ksni`). Other distros need the equivalent WebKitGTK 4.1, GTK 3, libsoup 3, libpulse and libpipewire development packages. The verified release baseline is Ubuntu 24.04 (Node 22+, Rust 1.101); Ubuntu 22.04/Debian 12 ship PipeWire headers too old for the current `pipewire`/`libspa` crates. Prebuilt release binaries require glibc 2.39+ (Ubuntu 24.04+, Debian 13+, Fedora 40+, current Arch); build from source on older systems.
 
 ## Build & run
 
@@ -44,7 +48,7 @@ npx tauri build --no-bundle
 ./src-tauri/target/release/bubu
 ```
 
-`--no-bundle` writes the self-contained optimized binary (`opt-level = "s"`, LTO, one codegen unit, `panic = "abort"`, stripped). Without `--no-bundle`, Tauri also builds the Linux bundles configured in `tauri.conf.json`: `.deb`, `.rpm` and `.AppImage` under `src-tauri/target/release/bundle/`. Use `npx tauri build --bundles deb` (or `rpm`, `appimage`) to build one; the first AppImage build downloads Tauri's Linux tools. Release artifacts should be built on Ubuntu 22.04/Debian 12 for older-glibc compatibility. See [docs/PACKAGING.md](docs/PACKAGING.md) for package contents, install paths, Flatpak/Flathub, AUR, and the GitHub release flow.
+`--no-bundle` writes the self-contained optimized binary (`opt-level = "s"`, LTO, one codegen unit, `panic = "abort"`, stripped). Without `--no-bundle`, Tauri also builds the Linux bundles configured in `tauri.conf.json`: `.deb`, `.rpm` and `.AppImage` under `src-tauri/target/release/bundle/`. Use `npx tauri build --bundles deb` (or `rpm`, `appimage`) to build one; the first AppImage build downloads Tauri's Linux tools. Release artifacts are built on Ubuntu 24.04 (glibc 2.39). See [docs/PACKAGING.md](docs/PACKAGING.md) for package contents, install paths, Flatpak, AUR, verified-build notes, and the GitHub release flow.
 
 **Debug build** — for development and reproducing issues before touching release behavior:
 
@@ -104,8 +108,8 @@ src-tauri/src/
   hotkeys/evdev.rs         read-only keyboard listener
   hotkeys/x11.rs           XGrabKey fallback
   hotkeys/mod.rs           binding state + listener selection
-packaging/                 freedesktop desktop entry and AppStream metainfo for AUR/Flatpak
-docs/PACKAGING.md          Linux packaging guide: deb/rpm/AppImage, Flatpak, AUR, releases
+packaging/                 desktop entry, AppStream metainfo, Flatpak manifest+sources, AUR PKGBUILD
+docs/PACKAGING.md          verified packaging/test notes: deb/rpm/AppImage, Flatpak, AUR, releases
 ```
 
 Design choices worth knowing:

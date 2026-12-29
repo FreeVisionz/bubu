@@ -1,0 +1,53 @@
+# Maintainer: FreeVisionz <FreeVisionz at users dot noreply dot github dot com>
+pkgname=bubu
+pkgver=0.1.0
+pkgrel=1
+pkgdesc="Offline soundboard with a virtual microphone for PipeWire and PulseAudio"
+arch=('x86_64')
+url="https://github.com/FreeVisionz/bubu"
+license=('MIT')
+depends=(
+  'cairo'
+  'gdk-pixbuf2'
+  'glib2'
+  'glibc'
+  'gtk3'
+  'hicolor-icon-theme'
+  'libpipewire'
+  'libpulse'
+  'libsoup3'
+  'webkit2gtk-4.1'
+)
+optdepends=(
+  'pipewire: PipeWire backend'
+  'pipewire-pulse: PulseAudio-compatible session for PipeWire'
+  'pulseaudio: PulseAudio backend'
+)
+makedepends=('rust' 'nodejs' 'npm')
+source=("$pkgname-$pkgver.tar.gz::$url/archive/refs/tags/v$pkgver.tar.gz")
+sha256sums=('8949e2f07d16447af117c465e24fbecc5b41159aa9874ac9e414fa7d94a08477')
+
+build() {
+  cd "$pkgname-$pkgver"
+  npm ci
+  ./node_modules/.bin/tauri build --no-bundle
+}
+
+check() {
+  cd "$pkgname-$pkgver"
+  npm run check
+  cargo test --manifest-path src-tauri/Cargo.toml --frozen
+}
+
+package() {
+  cd "$pkgname-$pkgver"
+  install -Dm755 src-tauri/target/release/bubu "$pkgdir/usr/bin/bubu"
+  install -Dm644 packaging/bubu.desktop "$pkgdir/usr/share/applications/bubu.desktop"
+  install -Dm644 packaging/io.github.freevisionz.bubu.metainfo.xml \
+    "$pkgdir/usr/share/metainfo/io.github.freevisionz.bubu.metainfo.xml"
+  install -Dm644 src-tauri/icons/32x32.png "$pkgdir/usr/share/icons/hicolor/32x32/apps/bubu.png"
+  install -Dm644 src-tauri/icons/128x128.png "$pkgdir/usr/share/icons/hicolor/128x128/apps/bubu.png"
+  install -Dm644 src-tauri/icons/128x128@2x.png "$pkgdir/usr/share/icons/hicolor/256x256/apps/bubu.png"
+  install -Dm644 src-tauri/icons/icon.png "$pkgdir/usr/share/icons/hicolor/512x512/apps/bubu.png"
+  install -Dm644 LICENSE "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
+}
