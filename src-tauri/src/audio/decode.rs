@@ -1053,9 +1053,16 @@ mod tests {
             on_error: Some(on_error),
             expected_duration_ms: 5_000,
         };
-        let handle = match PlaybackClip::Stream(clip).prepare().unwrap() {
-            PreparedClip::Stream(handle) => handle,
-            _ => unreachable!(),
+        // The 1 s file fails early EOF immediately while the decoder is still
+        // prefilling, so prepare() can either return a handle or surface the
+        // error synchronously; the notice callback must fire in both cases.
+        let handle = match PlaybackClip::Stream(clip).prepare() {
+            Ok(PreparedClip::Stream(handle)) => Some(handle),
+            Ok(_) => unreachable!(),
+            Err(err) => {
+                assert!(err.contains("ended early"), "unexpected error: {err}");
+                None
+            }
         };
         let deadline = Instant::now() + Duration::from_secs(2);
         while noticed.lock().unwrap().is_none() && Instant::now() < deadline {
