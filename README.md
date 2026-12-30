@@ -55,6 +55,7 @@ For development: `npm run tauri dev`. Checks: `npm run check`, `npm run build`, 
 ## More
 
 - [Packaging guide](docs/PACKAGING.md)
+- [Contributing guide](CONTRIBUTING.md)
 - [Security policy](SECURITY.md) — report vulnerabilities privately, not in a public issue
 - [MIT License](LICENSE)
 
