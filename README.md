@@ -84,7 +84,7 @@ cd src-tauri && cargo clippy --all-targets -- -D warnings
 6. Click the gear button in the header to hide or show the Settings sidebar; the library widens when it is hidden. Both the library and the sidebar have visible scrollbars for large libraries/short windows. Use the trash icon to clear all imported sounds (with confirmation) and the refresh icon to pick up externally added, deleted or replaced library files. The palette button opens the theme dropdown (Default, iOS, Cyberpunk, Catppuccin, Gruvbox, Windows 10/11); the sun/moon button toggles dark/light for whichever theme is active. The audio backend dropdown prompts **Restart bubu?** when changed; choose **Later** to keep the saved choice and use the gold *Restart bubu to apply …* hint when ready, or **Restart now** to reload on the new backend.
 7. Enable **Debug (allow text export)** in Settings and click **Export debug info** to save a detailed troubleshooting report; no network access is involved.
 
-## Files and settings:
+Files and settings:
 
 - Library: `~/.local/share/bubu/library`
 - Config: `~/.config/bubu/config.json` (atomic writes)
