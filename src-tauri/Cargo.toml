@@ -22,7 +22,7 @@ symphonia-opus = "0.1"
 libpulse-binding = "2.30"
 libpulse-simple-binding = "2.29"
 evdev = "0.13"
-x11rb = "0.13"
+x11rb = "0.14"
 libc = "0.2"
 
 # Smaller, faster release binary for distribution.
