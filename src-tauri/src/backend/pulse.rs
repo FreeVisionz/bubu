@@ -131,9 +131,15 @@ impl AudioBackend for PulseBackend {
             }
             AppKind::Recording => {
                 if attached {
-                    pactl(&["move-source-output", &index.to_string(), &self.virtual_source])?;
+                    pactl(&[
+                        "move-source-output",
+                        &index.to_string(),
+                        &self.virtual_source,
+                    ])?;
                 } else {
-                    let target = self.physical_source().ok_or("no other microphone is available")?;
+                    let target = self
+                        .physical_source()
+                        .ok_or("no other microphone is available")?;
                     pactl(&["move-source-output", &index.to_string(), &target])?;
                 }
             }
@@ -155,7 +161,10 @@ impl AudioBackend for PulseBackend {
                 "virtual_source={:?} startup_default_source={:?} default_mic={:?}",
                 self.virtual_source, self.default_source, info.default_mic
             ),
-            format!("player_threads={threads} mic_passthrough={}", info.mic_passthrough),
+            format!(
+                "player_threads={threads} mic_passthrough={}",
+                info.mic_passthrough
+            ),
             format!("mixer: {mixer}"),
         ]
     }
@@ -191,7 +200,8 @@ impl PulseBackend {
     /// Current physical input device: prefers the live default source, falling
     /// back to any non-bubu source when the default is bubu's virtual mic.
     fn physical_source(&self) -> Option<String> {
-        let current = pactl(&["get-default-source"]).unwrap_or_else(|_| self.default_source.clone());
+        let current =
+            pactl(&["get-default-source"]).unwrap_or_else(|_| self.default_source.clone());
         if !current.is_empty()
             && current != self.virtual_source
             && !current.starts_with("bubu")
@@ -207,10 +217,26 @@ impl PulseBackend {
         // One `pactl -f json list` snapshot instead of four subprocesses per
         // poll; the settings panel refreshes this while focused.
         let data = pactl_json(&["list"])?;
-        let sinks = data.get("sinks").and_then(serde_json::Value::as_array).map(Vec::as_slice).unwrap_or(&[]);
-        let sources = data.get("sources").and_then(serde_json::Value::as_array).map(Vec::as_slice).unwrap_or(&[]);
-        let sink_inputs = data.get("sink_inputs").and_then(serde_json::Value::as_array).map(Vec::as_slice).unwrap_or(&[]);
-        let source_outputs = data.get("source_outputs").and_then(serde_json::Value::as_array).map(Vec::as_slice).unwrap_or(&[]);
+        let sinks = data
+            .get("sinks")
+            .and_then(serde_json::Value::as_array)
+            .map(Vec::as_slice)
+            .unwrap_or(&[]);
+        let sources = data
+            .get("sources")
+            .and_then(serde_json::Value::as_array)
+            .map(Vec::as_slice)
+            .unwrap_or(&[]);
+        let sink_inputs = data
+            .get("sink_inputs")
+            .and_then(serde_json::Value::as_array)
+            .map(Vec::as_slice)
+            .unwrap_or(&[]);
+        let source_outputs = data
+            .get("source_outputs")
+            .and_then(serde_json::Value::as_array)
+            .map(Vec::as_slice)
+            .unwrap_or(&[]);
 
         let sink_name = |idx: u64| -> String {
             sinks
@@ -232,7 +258,10 @@ impl PulseBackend {
         let mut out = Vec::new();
 
         for item in sink_inputs {
-            let app_name = item["properties"]["application.name"].as_str().unwrap_or("").trim();
+            let app_name = item["properties"]["application.name"]
+                .as_str()
+                .unwrap_or("")
+                .trim();
             if app_name.is_empty() || app_name == "bubu" {
                 continue;
             }
@@ -243,7 +272,9 @@ impl PulseBackend {
                 kind: AppKind::Playback,
                 name: app_name.to_string(),
                 binary: non_empty(item["properties"]["application.process.binary"].as_str()),
-                pid: item["properties"]["application.process.id"].as_str().and_then(|s| s.parse().ok()),
+                pid: item["properties"]["application.process.id"]
+                    .as_str()
+                    .and_then(|s| s.parse().ok()),
                 attached: sink == SINK_NAME,
             });
         }
@@ -253,7 +284,10 @@ impl PulseBackend {
             if item["client"].is_null() {
                 continue;
             }
-            let app_name = item["properties"]["application.name"].as_str().unwrap_or("").trim();
+            let app_name = item["properties"]["application.name"]
+                .as_str()
+                .unwrap_or("")
+                .trim();
             if app_name.is_empty() || app_name == "bubu" {
                 continue;
             }
@@ -264,7 +298,9 @@ impl PulseBackend {
                 kind: AppKind::Recording,
                 name: app_name.to_string(),
                 binary: non_empty(item["properties"]["application.process.binary"].as_str()),
-                pid: item["properties"]["application.process.id"].as_str().and_then(|s| s.parse().ok()),
+                pid: item["properties"]["application.process.id"]
+                    .as_str()
+                    .and_then(|s| s.parse().ok()),
                 attached: source == self.virtual_source,
             });
         }
@@ -313,7 +349,9 @@ fn load_module(name: &str, args: &[&str]) -> Result<u32, String> {
     let mut full = vec!["load-module", name];
     full.extend_from_slice(args);
     let out = pactl(&full)?;
-    out.trim().parse::<u32>().map_err(|e| format!("unexpected pactl module id '{out}': {e}"))
+    out.trim()
+        .parse::<u32>()
+        .map_err(|e| format!("unexpected pactl module id '{out}': {e}"))
 }
 
 fn unload_module(id: u32) -> Result<(), String> {
@@ -348,7 +386,9 @@ fn first_other_source() -> Option<String> {
         .as_array()?
         .iter()
         .find(|s| {
-            let Some(name) = s["name"].as_str() else { return false };
+            let Some(name) = s["name"].as_str() else {
+                return false;
+            };
             !name.starts_with("bubu")
                 && !name.ends_with(".monitor")
                 && s["monitor_of_sink"].is_null()
@@ -370,10 +410,14 @@ fn is_bubu_module(name: &str, args: &str) -> bool {
 }
 
 fn cleanup_stale_modules() {
-    let Ok(text) = pactl(&["list", "short", "modules"]) else { return };
+    let Ok(text) = pactl(&["list", "short", "modules"]) else {
+        return;
+    };
     for line in text.lines() {
         let mut cols = line.split('\t');
-        let (Some(id), Some(name), Some(args)) = (cols.next(), cols.next(), cols.next()) else { continue };
+        let (Some(id), Some(name), Some(args)) = (cols.next(), cols.next(), cols.next()) else {
+            continue;
+        };
         if is_bubu_module(name.trim(), args) {
             if let Ok(id) = id.trim().parse::<u32>() {
                 let _ = unload_module(id);
@@ -385,7 +429,8 @@ fn cleanup_stale_modules() {
 pub fn start(cfg: StartConfig) -> Result<Box<dyn AudioBackend>, String> {
     // Probe the server first so a missing PulseAudio gives a readable error.
     pactl(&["get-default-sink"]).map_err(|e| format!("PulseAudio is not reachable: {e}"))?;
-    let default_source = pactl(&["get-default-source"]).map_err(|e| format!("PulseAudio is not reachable: {e}"))?;
+    let default_source =
+        pactl(&["get-default-source"]).map_err(|e| format!("PulseAudio is not reachable: {e}"))?;
 
     cleanup_stale_modules();
 
@@ -433,7 +478,11 @@ pub fn start(cfg: StartConfig) -> Result<Box<dyn AudioBackend>, String> {
     };
 
     let mixer: SharedMixer = Arc::new((
-        Mutex::new(Mixer::new(cfg.local_volume, cfg.remote_volume, cfg.allow_overlap)),
+        Mutex::new(Mixer::new(
+            cfg.local_volume,
+            cfg.remote_volume,
+            cfg.allow_overlap,
+        )),
         Condvar::new(),
     ));
     let stop = Arc::new(AtomicBool::new(false));
@@ -483,7 +532,11 @@ pub fn start(cfg: StartConfig) -> Result<Box<dyn AudioBackend>, String> {
         stop,
         threads: Mutex::new(threads),
         info: Arc::new(Mutex::new(info)),
-        modules: Mutex::new(ModuleIds { null_sink: Some(null_sink), loopback, remap }),
+        modules: Mutex::new(ModuleIds {
+            null_sink: Some(null_sink),
+            loopback,
+            remap,
+        }),
         virtual_source,
         default_source,
         shutdown_done: AtomicBool::new(false),
@@ -497,12 +550,7 @@ fn record_error(last: &mut Option<String>, msg: String) {
     }
 }
 
-fn run_player(
-    device: Option<String>,
-    target: Target,
-    mixer: SharedMixer,
-    stop: Arc<AtomicBool>,
-) {
+fn run_player(device: Option<String>, target: Target, mixer: SharedMixer, stop: Arc<AtomicBool>) {
     let mut last_error: Option<String> = None;
     let spec = Spec {
         format: Format::F32le,
@@ -542,7 +590,10 @@ fn run_player(
             Err(e) => {
                 record_error(
                     &mut last_error,
-                    format!("PulseAudio playback stream ({:?}) failed: {e:?}", device.as_deref().unwrap_or("default")),
+                    format!(
+                        "PulseAudio playback stream ({:?}) failed: {e:?}",
+                        device.as_deref().unwrap_or("default")
+                    ),
                 );
                 thread::sleep(Duration::from_millis(300));
                 continue;
@@ -576,7 +627,10 @@ fn run_player(
             }
             // SAFETY: f32 has no padding bytes and the buffer is alive across the call.
             let bytes = unsafe {
-                std::slice::from_raw_parts(buf.as_ptr() as *const u8, std::mem::size_of_val(&buf[..]))
+                std::slice::from_raw_parts(
+                    buf.as_ptr() as *const u8,
+                    std::mem::size_of_val(&buf[..]),
+                )
             };
             if let Err(e) = simple.write(bytes) {
                 record_error(&mut last_error, format!("PulseAudio write failed: {e:?}"));
@@ -593,11 +647,26 @@ mod tests {
 
     #[test]
     fn only_our_pulse_modules_are_cleaned_up() {
-        assert!(is_bubu_module("module-null-sink", "sink_name=bubu_sink rate=48000"));
-        assert!(is_bubu_module("module-remap-source", "master=bubu_sink.monitor source_name=bubu_mic"));
-        assert!(is_bubu_module("module-loopback", "source=alsa_input.mic sink=bubu_sink source_dont_move=true"));
-        assert!(!is_bubu_module("module-loopback", "source=alsa_input.mic sink=alsa_output.hdmi"));
-        assert!(!is_bubu_module("module-null-sink", "sink_name=bubu_sink_other"));
+        assert!(is_bubu_module(
+            "module-null-sink",
+            "sink_name=bubu_sink rate=48000"
+        ));
+        assert!(is_bubu_module(
+            "module-remap-source",
+            "master=bubu_sink.monitor source_name=bubu_mic"
+        ));
+        assert!(is_bubu_module(
+            "module-loopback",
+            "source=alsa_input.mic sink=bubu_sink source_dont_move=true"
+        ));
+        assert!(!is_bubu_module(
+            "module-loopback",
+            "source=alsa_input.mic sink=alsa_output.hdmi"
+        ));
+        assert!(!is_bubu_module(
+            "module-null-sink",
+            "sink_name=bubu_sink_other"
+        ));
         assert!(!is_bubu_module("module-always-sink", ""));
     }
 }

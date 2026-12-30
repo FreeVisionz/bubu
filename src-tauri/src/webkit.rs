@@ -19,7 +19,8 @@ use std::path::Path;
 pub fn configure() {
     set_if_unset("GTK_OVERLAY_SCROLLING", "0");
     let settings = crate::config::load_config(&crate::config::config_path()).settings;
-    let nvidia = Path::new("/proc/driver/nvidia/version").exists() || Path::new("/sys/module/nvidia").exists();
+    let nvidia = Path::new("/proc/driver/nvidia/version").exists()
+        || Path::new("/sys/module/nvidia").exists();
 
     if !settings.hardware_acceleration {
         set_if_unset("WEBKIT_DISABLE_DMABUF_RENDERER", "1");

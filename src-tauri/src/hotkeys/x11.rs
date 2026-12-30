@@ -97,8 +97,16 @@ pub fn spawn(
                 // Poll both sockets with -1 timeout: no 12 ms polling loop, so
                 // idle CPU/wakeups drop to zero and refresh is immediate.
                 let mut fds = [
-                    libc::pollfd { fd: x11_fd, events: libc::POLLIN, revents: 0 },
-                    libc::pollfd { fd: wake_fd, events: libc::POLLIN, revents: 0 },
+                    libc::pollfd {
+                        fd: x11_fd,
+                        events: libc::POLLIN,
+                        revents: 0,
+                    },
+                    libc::pollfd {
+                        fd: wake_fd,
+                        events: libc::POLLIN,
+                        revents: 0,
+                    },
                 ];
                 // SAFETY: two valid file descriptors for the whole loop; -1 sleeps.
                 let rc = unsafe { libc::poll(fds.as_mut_ptr(), 2, -1) };
@@ -179,7 +187,9 @@ fn regrab(
     keys.dedup();
     let mut cookies = Vec::new();
     for evdev in keys {
-        let Some(x11_code) = evdev.checked_add(X11_KEYCODE_OFFSET) else { continue };
+        let Some(x11_code) = evdev.checked_add(X11_KEYCODE_OFFSET) else {
+            continue;
+        };
         if x11_code > u8::MAX as u32 {
             continue;
         }

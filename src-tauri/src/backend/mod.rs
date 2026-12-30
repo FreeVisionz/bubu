@@ -172,7 +172,11 @@ pub(crate) fn run_command_timeout(
     };
     let stdout = out_thread.join().unwrap_or_default();
     let stderr = err_thread.join().unwrap_or_default();
-    Ok(Output { status, stdout, stderr })
+    Ok(Output {
+        status,
+        stdout,
+        stderr,
+    })
 }
 
 fn pactl_alive() -> bool {
@@ -191,7 +195,10 @@ pub fn running_in_flatpak() -> bool {
 
 fn pulse_session() -> Result<BackendKind, String> {
     let runtime = runtime_dir();
-    let pulse_socket = runtime.as_ref().map(|d| d.join("pulse/native").exists()).unwrap_or(false);
+    let pulse_socket = runtime
+        .as_ref()
+        .map(|d| d.join("pulse/native").exists())
+        .unwrap_or(false);
     if pulse_socket || std::env::var_os("PULSE_SERVER").is_some() || pactl_alive() {
         return Ok(BackendKind::PulseAudio);
     }
@@ -201,7 +208,9 @@ fn pulse_session() -> Result<BackendKind, String> {
 pub fn detect_backend(pref: &str) -> Result<BackendKind, String> {
     if running_in_flatpak() {
         if pref == "pipewire" {
-            return Err("Native PipeWire is disabled in the Flatpak sandbox; use Auto or PulseAudio".into());
+            return Err(
+                "Native PipeWire is disabled in the Flatpak sandbox; use Auto or PulseAudio".into(),
+            );
         }
         return pulse_session();
     }
@@ -214,7 +223,10 @@ pub fn detect_backend(pref: &str) -> Result<BackendKind, String> {
 
 fn auto_detect() -> Result<BackendKind, String> {
     let runtime = runtime_dir();
-    let pipewire_socket = runtime.as_ref().map(|d| d.join("pipewire-0").exists()).unwrap_or(false);
+    let pipewire_socket = runtime
+        .as_ref()
+        .map(|d| d.join("pipewire-0").exists())
+        .unwrap_or(false);
     if pipewire_socket || std::env::var_os("PIPEWIRE_REMOTE").is_some() {
         return Ok(BackendKind::PipeWire);
     }
@@ -235,14 +247,13 @@ mod tests {
     #[test]
     fn timeout_kills_hung_command_and_its_children() {
         let start = Instant::now();
-        let result = run_command_timeout(
-            "sh",
-            &["-c", "sleep 5"],
-            Duration::from_millis(120),
-        );
+        let result = run_command_timeout("sh", &["-c", "sleep 5"], Duration::from_millis(120));
         assert!(result.is_err(), "hung command must fail after timeout");
         assert!(result.unwrap_err().contains("timed out"));
-        assert!(start.elapsed() < Duration::from_secs(2), "timeout must return promptly");
+        assert!(
+            start.elapsed() < Duration::from_secs(2),
+            "timeout must return promptly"
+        );
     }
 
     #[test]

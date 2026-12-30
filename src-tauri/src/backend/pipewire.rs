@@ -31,13 +31,26 @@ pub struct PipeWireBackend {
 }
 
 enum Cmd {
-    Play { sound_id: String, clip: PreparedClip },
-    Stop { sound_id: String },
+    Play {
+        sound_id: String,
+        clip: PreparedClip,
+    },
+    Stop {
+        sound_id: String,
+    },
     StopAll,
-    Volumes { local: u8, remote: u8 },
+    Volumes {
+        local: u8,
+        remote: u8,
+    },
     Overlap(bool),
     SetMicPassthrough(bool),
-    Attach { id: String, kind: AppKind, attached: bool, reply: mpsc::Sender<Result<(), String>> },
+    Attach {
+        id: String,
+        kind: AppKind,
+        attached: bool,
+        reply: mpsc::Sender<Result<(), String>>,
+    },
     Diagnostics(mpsc::Sender<Vec<String>>),
     Shutdown,
 }
@@ -51,12 +64,17 @@ impl AudioBackend for PipeWireBackend {
         // Prepare stream decoders on the caller thread, never in the PipeWire loop.
         let clip = clip.prepare()?;
         self.tx
-            .send(Cmd::Play { sound_id: sound_id.to_string(), clip })
+            .send(Cmd::Play {
+                sound_id: sound_id.to_string(),
+                clip,
+            })
             .map_err(|_| "PipeWire engine is not running".to_string())
     }
 
     fn stop(&self, sound_id: &str) {
-        let _ = self.tx.send(Cmd::Stop { sound_id: sound_id.to_string() });
+        let _ = self.tx.send(Cmd::Stop {
+            sound_id: sound_id.to_string(),
+        });
     }
 
     fn stop_all(&self) {
@@ -86,7 +104,12 @@ impl AudioBackend for PipeWireBackend {
     fn set_attached(&self, id: &str, kind: AppKind, attached: bool) -> Result<(), String> {
         let (reply, rx) = mpsc::channel();
         self.tx
-            .send(Cmd::Attach { id: id.to_string(), kind, attached, reply })
+            .send(Cmd::Attach {
+                id: id.to_string(),
+                kind,
+                attached,
+                reply,
+            })
             .map_err(|_| "PipeWire engine is not running".to_string())?;
         match rx.recv_timeout(Duration::from_secs(3)) {
             Ok(result) => result,
@@ -103,8 +126,9 @@ impl AudioBackend for PipeWireBackend {
         if self.tx.send(Cmd::Diagnostics(reply)).is_err() {
             return vec!["PipeWire engine is not running".into()];
         }
-        rx.recv_timeout(Duration::from_secs(1))
-            .unwrap_or_else(|_| vec!["PipeWire diagnostics timed out (engine busy or stopped)".into()])
+        rx.recv_timeout(Duration::from_secs(1)).unwrap_or_else(|_| {
+            vec!["PipeWire diagnostics timed out (engine busy or stopped)".into()]
+        })
     }
 }
 
@@ -222,10 +246,16 @@ fn run(
     info: Arc<Mutex<BackendInfo>>,
     cfg: StartConfig,
 ) -> Result<(), String> {
-    let mainloop = pw::main_loop::MainLoopRc::new(None).map_err(|e| format!("PipeWire main loop: {e}"))?;
-    let context = pw::context::ContextRc::new(&mainloop, None).map_err(|e| format!("PipeWire context: {e}"))?;
-    let core = context.connect_rc(None).map_err(|e| format!("connect to PipeWire: {e}"))?;
-    let registry = core.get_registry_rc().map_err(|e| format!("PipeWire registry: {e}"))?;
+    let mainloop =
+        pw::main_loop::MainLoopRc::new(None).map_err(|e| format!("PipeWire main loop: {e}"))?;
+    let context = pw::context::ContextRc::new(&mainloop, None)
+        .map_err(|e| format!("PipeWire context: {e}"))?;
+    let core = context
+        .connect_rc(None)
+        .map_err(|e| format!("connect to PipeWire: {e}"))?;
+    let registry = core
+        .get_registry_rc()
+        .map_err(|e| format!("PipeWire registry: {e}"))?;
 
     // Null sink receives soundboard audio + microphone; its monitor feeds the virtual mic.
     let sink_props = pw::properties::properties! {
@@ -254,7 +284,11 @@ fn run(
         .create_object("adapter", &mic_props)
         .map_err(|e| format!("create virtual microphone: {e}"))?;
 
-    let mixer = Rc::new(RefCell::new(Mixer::new(cfg.local_volume, cfg.remote_volume, cfg.allow_overlap)));
+    let mixer = Rc::new(RefCell::new(Mixer::new(
+        cfg.local_volume,
+        cfg.remote_volume,
+        cfg.allow_overlap,
+    )));
     let state = Rc::new(RefCell::new(EngineState {
         sink_id: None,
         mic_id: None,
@@ -317,7 +351,10 @@ fn run(
         }
     });
     timer
-        .update_timer(Some(Duration::from_millis(250)), Some(Duration::from_millis(250)))
+        .update_timer(
+            Some(Duration::from_millis(250)),
+            Some(Duration::from_millis(250)),
+        )
         .into_result()
         .map_err(|e| format!("arm idle timer: {e}"))?;
 
@@ -358,7 +395,12 @@ fn handle_cmd(shared: &Rc<Shared>, cmd: Cmd, mainloop: &pw::main_loop::MainLoopR
             shared.state.borrow_mut().mic_passthrough = enabled;
             reconcile(shared);
         }
-        Cmd::Attach { id, kind, attached, reply } => {
+        Cmd::Attach {
+            id,
+            kind,
+            attached,
+            reply,
+        } => {
             let result = attach_command(shared, &id, kind, attached);
             let _ = reply.send(result);
         }
@@ -434,7 +476,9 @@ fn on_global(shared: &Rc<Shared>, global: &pw::registry::GlobalObject<&spa::util
                 description: props.get("node.description").map(str::to_string),
                 app_name: props.get("application.name").map(str::to_string),
                 binary: props.get("application.process.binary").map(str::to_string),
-                pid: props.get("application.process.id").and_then(|v| v.parse::<u32>().ok()),
+                pid: props
+                    .get("application.process.id")
+                    .and_then(|v| v.parse::<u32>().ok()),
             };
             let mut st = shared.state.borrow_mut();
             st.nodes.insert(id, meta);
@@ -445,15 +489,35 @@ fn on_global(shared: &Rc<Shared>, global: &pw::registry::GlobalObject<&spa::util
             }
         }
         pw::types::ObjectType::Port => {
-            let Some(node) = props.get("node.id").and_then(|v| v.parse::<u32>().ok()) else { return };
+            let Some(node) = props.get("node.id").and_then(|v| v.parse::<u32>().ok()) else {
+                return;
+            };
             let out = props.get("port.direction") == Some("out");
             let name = props.get("port.name").unwrap_or("").to_string();
-            shared.state.borrow_mut().ports.insert(id, PortMeta { node, name, out });
+            shared
+                .state
+                .borrow_mut()
+                .ports
+                .insert(id, PortMeta { node, name, out });
         }
         pw::types::ObjectType::Link => {
-            let Some(in_port) = props.get("link.input.port").and_then(|v| v.parse::<u32>().ok()) else { return };
-            let Some(out_port) = props.get("link.output.port").and_then(|v| v.parse::<u32>().ok()) else { return };
-            shared.state.borrow_mut().links.insert(id, LinkMeta { in_port, out_port });
+            let Some(in_port) = props
+                .get("link.input.port")
+                .and_then(|v| v.parse::<u32>().ok())
+            else {
+                return;
+            };
+            let Some(out_port) = props
+                .get("link.output.port")
+                .and_then(|v| v.parse::<u32>().ok())
+            else {
+                return;
+            };
+            shared
+                .state
+                .borrow_mut()
+                .links
+                .insert(id, LinkMeta { in_port, out_port });
         }
         pw::types::ObjectType::Metadata => {
             if props.get("metadata.name") != Some("default") {
@@ -463,7 +527,9 @@ fn on_global(shared: &Rc<Shared>, global: &pw::registry::GlobalObject<&spa::util
             if !needs_bind {
                 return;
             }
-            let Ok(metadata) = shared.registry.bind::<pw::metadata::Metadata, _>(global) else { return };
+            let Ok(metadata) = shared.registry.bind::<pw::metadata::Metadata, _>(global) else {
+                return;
+            };
             let meta_shared = shared.clone();
             let listener = metadata
                 .add_listener_local()
@@ -493,8 +559,10 @@ fn on_global(shared: &Rc<Shared>, global: &pw::registry::GlobalObject<&spa::util
                 .register();
             {
                 let mut st = shared.state.borrow_mut();
-                st.metadata_guard
-                    .replace(MetadataGuard { _metadata: metadata, _listener: listener });
+                st.metadata_guard.replace(MetadataGuard {
+                    _metadata: metadata,
+                    _listener: listener,
+                });
                 st.metadata_id = Some(global.id);
             }
             // Binding metadata can replay properties after the loop runs; reconcile once
@@ -556,7 +624,10 @@ fn ports_of(st: &EngineState, node: u32, out: bool) -> Vec<(u32, &PortMeta)> {
 }
 
 fn sorted_ports_of(st: &EngineState, node: u32, out: bool) -> Vec<(u32, PortMeta)> {
-    ports_of(st, node, out).into_iter().map(|(id, p)| (id, p.clone())).collect()
+    ports_of(st, node, out)
+        .into_iter()
+        .map(|(id, p)| (id, p.clone()))
+        .collect()
 }
 
 fn channel_of(name: &str) -> Option<u8> {
@@ -607,7 +678,9 @@ fn stereo_pairs(from: &[(u32, PortMeta)], to: &[(u32, PortMeta)]) -> Vec<(u32, u
     // If only one channel matched, pair the remaining port with the next free one.
     if out.len() == 1 && from.len() >= 2 && to.len() >= 2 {
         let used: HashSet<u32> = out.iter().map(|(_, t)| *t).collect();
-        let next_from = from.iter().find(|(f, _)| out.iter().all(|(used_f, _)| used_f != f));
+        let next_from = from
+            .iter()
+            .find(|(f, _)| out.iter().all(|(used_f, _)| used_f != f));
         let next_to = to.iter().find(|(t, _)| !used.contains(t));
         if let (Some((f, _)), Some((t, _))) = (next_from, next_to) {
             out.push((*f, *t));
@@ -650,7 +723,9 @@ fn default_sink_node(st: &EngineState) -> Option<u32> {
         let found = st
             .nodes
             .iter()
-            .find(|(id, n)| n.name == *name && n.class.starts_with("Audio/Sink") && Some(**id) != st.sink_id)
+            .find(|(id, n)| {
+                n.name == *name && n.class.starts_with("Audio/Sink") && Some(**id) != st.sink_id
+            })
             .map(|(id, _)| *id);
         if found.is_some() {
             return found;
@@ -677,7 +752,9 @@ fn default_source_node(st: &EngineState) -> Option<u32> {
     // Fallback: first real (non-virtual, non-monitor) capture device.
     st.nodes
         .iter()
-        .filter(|(id, n)| n.class == "Audio/Source" && Some(**id) != st.mic_id && Some(**id) != st.sink_id)
+        .filter(|(id, n)| {
+            n.class == "Audio/Source" && Some(**id) != st.mic_id && Some(**id) != st.sink_id
+        })
         .map(|(id, _)| *id)
         .min()
 }
@@ -751,14 +828,21 @@ fn reconcile(shared: &Rc<Shared>) {
             recording_desired.push((node, desired));
         }
 
-        (monitor_desired, mic_desired, playback_desired, recording_desired)
+        (
+            monitor_desired,
+            mic_desired,
+            playback_desired,
+            recording_desired,
+        )
     };
 
     {
         let mut st = shared.state.borrow_mut();
         let existing: HashSet<u32> = st.nodes.keys().copied().collect();
-        st.playback_attachments.retain(|id, _| existing.contains(id));
-        st.recording_attachments.retain(|id, _| existing.contains(id));
+        st.playback_attachments
+            .retain(|id, _| existing.contains(id));
+        st.recording_attachments
+            .retain(|id, _| existing.contains(id));
         st.restored_recording.retain(|id, _| existing.contains(id));
 
         let monitor_wanted = monitor_desired;
@@ -841,13 +925,23 @@ fn publish_apps(st: &EngineState, shared: &Rc<Shared>) {
 
     let default_mic = default_source_node(st)
         .and_then(|id| st.nodes.get(&id))
-        .map(|n| n.description.clone().filter(|d| !d.is_empty()).unwrap_or_else(|| n.name.clone()));
+        .map(|n| {
+            n.description
+                .clone()
+                .filter(|d| !d.is_empty())
+                .unwrap_or_else(|| n.name.clone())
+        });
     let mut info = shared.info.lock().unwrap();
     info.default_mic = default_mic;
     info.mic_passthrough = st.mic_passthrough;
 }
 
-fn attach_command(shared: &Rc<Shared>, id: &str, kind: AppKind, attached: bool) -> Result<(), String> {
+fn attach_command(
+    shared: &Rc<Shared>,
+    id: &str,
+    kind: AppKind,
+    attached: bool,
+) -> Result<(), String> {
     let node = id
         .strip_prefix("pw:")
         .and_then(|s| s.parse::<u32>().ok())
@@ -864,8 +958,10 @@ fn attach_command(shared: &Rc<Shared>, id: &str, kind: AppKind, attached: bool) 
                     if !st.playback_attachments.contains_key(&node) {
                         // Rewire exclusively: remember where the app was playing so
                         // detach can restore it, then drop its current outgoing links.
-                        let output_ports: HashSet<u32> =
-                            sorted_ports_of(&st, node, true).iter().map(|(pid, _)| *pid).collect();
+                        let output_ports: HashSet<u32> = sorted_ports_of(&st, node, true)
+                            .iter()
+                            .map(|(pid, _)| *pid)
+                            .collect();
                         let mut saved: Vec<(u32, u32)> = Vec::new();
                         let mut outgoing: Vec<(u32, (u32, u32))> = Vec::new();
                         for (link_id, link) in &st.links {
@@ -876,7 +972,12 @@ fn attach_command(shared: &Rc<Shared>, id: &str, kind: AppKind, attached: bool) 
                         }
                         let mut destroyed: Vec<(u32, u32)> = Vec::new();
                         for (link_id, pair) in outgoing {
-                            if shared.registry.destroy_global(link_id).into_result().is_err() {
+                            if shared
+                                .registry
+                                .destroy_global(link_id)
+                                .into_result()
+                                .is_err()
+                            {
                                 // Roll back any links already destroyed so a
                                 // partial failure cannot leave the app silent.
                                 let mut held = OwnedLinks::default();
@@ -906,7 +1007,9 @@ fn attach_command(shared: &Rc<Shared>, id: &str, kind: AppKind, attached: bool) 
                         .remove(&node)
                         .unwrap_or_default()
                         .into_iter()
-                        .filter(|(out, inp)| st.ports.contains_key(out) && st.ports.contains_key(inp))
+                        .filter(|(out, inp)| {
+                            st.ports.contains_key(out) && st.ports.contains_key(inp)
+                        })
                         .collect();
                     if pairs.is_empty() {
                         // No remembered destination (or it disappeared): use the default sink.
@@ -936,8 +1039,10 @@ fn attach_command(shared: &Rc<Shared>, id: &str, kind: AppKind, attached: bool) 
                         // then feed it the virtual mic only: virtual mic already carries the
                         // real microphone through the sink loopback, so leaving the old links
                         // in place would double the voice.
-                        let input_ports: HashSet<u32> =
-                            sorted_ports_of(&st, node, false).iter().map(|(pid, _)| *pid).collect();
+                        let input_ports: HashSet<u32> = sorted_ports_of(&st, node, false)
+                            .iter()
+                            .map(|(pid, _)| *pid)
+                            .collect();
                         let incoming: Vec<(u32, (u32, u32))> = st
                             .links
                             .iter()
@@ -946,7 +1051,12 @@ fn attach_command(shared: &Rc<Shared>, id: &str, kind: AppKind, attached: bool) 
                             .collect();
                         let mut destroyed: Vec<(u32, u32)> = Vec::new();
                         for (link_id, pair) in incoming {
-                            if shared.registry.destroy_global(link_id).into_result().is_err() {
+                            if shared
+                                .registry
+                                .destroy_global(link_id)
+                                .into_result()
+                                .is_err()
+                            {
                                 let mut held = OwnedLinks::default();
                                 for (out_port, in_port) in destroyed {
                                     if let Ok(link) = create_link(&shared.core, out_port, in_port) {
@@ -998,8 +1108,17 @@ fn attach_command(shared: &Rc<Shared>, id: &str, kind: AppKind, attached: bool) 
 
 // ── Playback streams ───────────────────────────────────────────────────────────
 
-fn create_playback_streams(core: &pw::core::CoreRc, mixer: &Rc<RefCell<Mixer>>) -> Result<Vec<PlaybackStream>, String> {
-    let remote = create_stream(core, mixer.clone(), Target::Remote, STREAM_REMOTE, Some(SINK_NAME))?;
+fn create_playback_streams(
+    core: &pw::core::CoreRc,
+    mixer: &Rc<RefCell<Mixer>>,
+) -> Result<Vec<PlaybackStream>, String> {
+    let remote = create_stream(
+        core,
+        mixer.clone(),
+        Target::Remote,
+        STREAM_REMOTE,
+        Some(SINK_NAME),
+    )?;
     let local = create_stream(core, mixer.clone(), Target::Local, STREAM_LOCAL, None)?;
     Ok(vec![remote, local])
 }
@@ -1033,14 +1152,18 @@ fn create_stream(
     let listener = stream
         .add_local_listener_with_user_data(())
         .process(move |stream, _| {
-            let Some(mut buffer) = stream.dequeue_buffer() else { return };
+            let Some(mut buffer) = stream.dequeue_buffer() else {
+                return;
+            };
             // `requested` is the number of frames PipeWire needs for this graph
             // cycle (e.g. 1024 at 48 kHz). Filling the whole mapped buffer instead
             // queues hundreds of milliseconds of audio at once, which makes rapid
             // hotkey presses bunch up on cycle boundaries.
             let requested = buffer.requested() as usize;
             let datas = buffer.datas_mut();
-            let Some(data) = datas.first_mut() else { return };
+            let Some(data) = datas.first_mut() else {
+                return;
+            };
             let stride = std::mem::size_of::<f32>() * CHANNELS as usize;
             let total_bytes = if let Some(slice) = data.data() {
                 let max_frames = slice.len() / stride;
@@ -1063,19 +1186,25 @@ fn create_stream(
         .map_err(|e| format!("register stream {node_name}: {e}"))?;
 
     let params_bytes = build_audio_params(SAMPLE_RATE, CHANNELS as u32)?;
-    let pod = Pod::from_bytes(&params_bytes).ok_or_else(|| "invalid audio format pod".to_string())?;
+    let pod =
+        Pod::from_bytes(&params_bytes).ok_or_else(|| "invalid audio format pod".to_string())?;
     let mut params = [pod];
 
     stream
         .connect(
             spa::utils::Direction::Output,
             None,
-            pw::stream::StreamFlags::AUTOCONNECT | pw::stream::StreamFlags::MAP_BUFFERS | pw::stream::StreamFlags::INACTIVE,
+            pw::stream::StreamFlags::AUTOCONNECT
+                | pw::stream::StreamFlags::MAP_BUFFERS
+                | pw::stream::StreamFlags::INACTIVE,
             &mut params,
         )
         .map_err(|e| format!("connect stream {node_name}: {e}"))?;
 
-    Ok(PlaybackStream { stream, _listener: listener })
+    Ok(PlaybackStream {
+        stream,
+        _listener: listener,
+    })
 }
 
 /// Frames to render into a dequeued buffer: the server's requested frame count,
@@ -1137,7 +1266,14 @@ mod tests {
     use super::*;
 
     fn pm(id: u32, name: &str) -> (u32, PortMeta) {
-        (id, PortMeta { node: 1, name: name.into(), out: true })
+        (
+            id,
+            PortMeta {
+                node: 1,
+                name: name.into(),
+                out: true,
+            },
+        )
     }
 
     #[test]
@@ -1174,7 +1310,10 @@ mod tests {
 
     #[test]
     fn metadata_default_name_is_parsed() {
-        assert_eq!(parse_default_name(r#"{"name":"alsa_input.mic"}"#).as_deref(), Some("alsa_input.mic"));
+        assert_eq!(
+            parse_default_name(r#"{"name":"alsa_input.mic"}"#).as_deref(),
+            Some("alsa_input.mic")
+        );
         assert_eq!(parse_default_name("not-json"), None);
         assert_eq!(parse_default_name(r#"{"other":1}"#), None);
     }

@@ -22,10 +22,11 @@ npm run tauri dev
 Run these before opening a PR:
 
 ```bash
-npm run check
-npm run build
-cargo test --manifest-path src-tauri/Cargo.toml
-cargo clippy --manifest-path src-tauri/Cargo.toml --all-targets -- -D warnings
+ npm run check
+ npm run build
+ cargo fmt --manifest-path src-tauri/Cargo.toml --all -- --check
+ cargo test --manifest-path src-tauri/Cargo.toml
+ cargo clippy --manifest-path src-tauri/Cargo.toml --all-targets -- -D warnings
 ```
 
 For audio, routing, hotkey, packaging or UI changes, also test the affected backend (PipeWire/PulseAudio) and session (Wayland/X11) manually when possible.

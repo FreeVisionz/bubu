@@ -50,7 +50,11 @@ pub async fn update_settings(app: AppHandle, settings: Settings) -> Result<(), S
 }
 
 #[tauri::command]
-pub fn bind_sound_key(state: State<'_, Shared>, id: String, code: Option<String>) -> Result<(), String> {
+pub fn bind_sound_key(
+    state: State<'_, Shared>,
+    id: String,
+    code: Option<String>,
+) -> Result<(), String> {
     state.bind_sound_key(&id, code)
 }
 
@@ -60,7 +64,10 @@ pub fn bind_stop_key(state: State<'_, Shared>, code: Option<String>) -> Result<(
 }
 
 #[tauri::command]
-pub async fn import_files(app: AppHandle, paths: Vec<String>) -> Result<Vec<ImportOutcome>, String> {
+pub async fn import_files(
+    app: AppHandle,
+    paths: Vec<String>,
+) -> Result<Vec<ImportOutcome>, String> {
     let state = shared(&app);
     tauri::async_runtime::spawn_blocking(move || state.import_files(&paths))
         .await
@@ -84,7 +91,12 @@ pub async fn list_apps(app: AppHandle) -> Result<Vec<AppEntry>, String> {
 }
 
 #[tauri::command]
-pub async fn attach_app(app: AppHandle, id: String, kind: AppKind, attach: bool) -> Result<Vec<AppEntry>, String> {
+pub async fn attach_app(
+    app: AppHandle,
+    id: String,
+    kind: AppKind,
+    attach: bool,
+) -> Result<Vec<AppEntry>, String> {
     let state = shared(&app);
     tauri::async_runtime::spawn_blocking(move || state.attach_app(&id, kind, attach))
         .await

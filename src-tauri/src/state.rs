@@ -142,7 +142,14 @@ impl PcmCache {
         }
         self.tick = self.tick.wrapping_add(1);
         let last_used = self.tick;
-        self.entries.insert(id, PcmEntry { pcm, bytes, last_used });
+        self.entries.insert(
+            id,
+            PcmEntry {
+                pcm,
+                bytes,
+                last_used,
+            },
+        );
         self.bytes = self.bytes.saturating_add(bytes);
     }
 
@@ -224,8 +231,8 @@ impl AppState {
         let config_path = config::config_path();
         let library_dir = config::library_dir();
         fs::create_dir_all(&library_dir).map_err(|e| format!("create library dir: {e}"))?;
-        let library_meta = fs::symlink_metadata(&library_dir)
-            .map_err(|e| format!("inspect library dir: {e}"))?;
+        let library_meta =
+            fs::symlink_metadata(&library_dir).map_err(|e| format!("inspect library dir: {e}"))?;
         if !library_meta.file_type().is_dir() {
             return Err("library path must be a real directory (not a symlink)".into());
         }
@@ -461,7 +468,9 @@ impl AppState {
         if !exists {
             return Err("sound is no longer in the library".into());
         }
-        let Some(decoded) = decode::decode_file_up_to(&self.sound_path(id), decode::STREAM_THRESHOLD_MS)? else {
+        let Some(decoded) =
+            decode::decode_file_up_to(&self.sound_path(id), decode::STREAM_THRESHOLD_MS)?
+        else {
             return Ok(None);
         };
         let decoded = Arc::new(decoded);
@@ -475,7 +484,10 @@ impl AppState {
             };
             sound.duration_ms = decoded.duration_ms;
         }
-        self.pcm.write().unwrap().insert(id.to_string(), decoded.clone());
+        self.pcm
+            .write()
+            .unwrap()
+            .insert(id.to_string(), decoded.clone());
         Ok(Some(decoded))
     }
 
@@ -534,7 +546,10 @@ impl AppState {
             }
         };
         if duration_hint > decode::STREAM_THRESHOLD_MS {
-            return Ok((PlaybackClip::Stream(stream_clip(duration_hint)), duration_hint));
+            return Ok((
+                PlaybackClip::Stream(stream_clip(duration_hint)),
+                duration_hint,
+            ));
         }
         match self.ensure_pcm(id)? {
             Some(pcm) => {
@@ -658,11 +673,20 @@ impl AppState {
             };
             if let Some(binding) = &binding {
                 for other in sounds.iter_mut() {
-                    if other.id != id && other.hotkey.as_ref().is_some_and(|h| h.code == binding.code) {
+                    if other.id != id
+                        && other
+                            .hotkey
+                            .as_ref()
+                            .is_some_and(|h| h.code == binding.code)
+                    {
                         other.hotkey = None;
                     }
                 }
-                if settings.stop_hotkey.as_ref().is_some_and(|h| h.code == binding.code) {
+                if settings
+                    .stop_hotkey
+                    .as_ref()
+                    .is_some_and(|h| h.code == binding.code)
+                {
                     settings.stop_hotkey = None;
                 }
             }
@@ -683,7 +707,11 @@ impl AppState {
             let mut sounds = self.sounds.write().unwrap();
             if let Some(binding) = &binding {
                 for sound in sounds.iter_mut() {
-                    if sound.hotkey.as_ref().is_some_and(|h| h.code == binding.code) {
+                    if sound
+                        .hotkey
+                        .as_ref()
+                        .is_some_and(|h| h.code == binding.code)
+                    {
                         sound.hotkey = None;
                     }
                 }
@@ -702,7 +730,13 @@ impl AppState {
             .iter()
             .map(|s| (s.id.clone(), s.hotkey.as_ref().map(|h| h.code.clone())))
             .collect();
-        let stop = self.settings.read().unwrap().stop_hotkey.as_ref().map(|h| h.code.clone());
+        let stop = self
+            .settings
+            .read()
+            .unwrap()
+            .stop_hotkey
+            .as_ref()
+            .map(|h| h.code.clone());
         self.hotkeys.apply(&bindings, stop.as_deref());
     }
 
@@ -730,9 +764,17 @@ impl AppState {
                         }
                     };
                     imported.push((id, name, duration_ms));
-                    outcomes.push(ImportOutcome { file, ok: true, error: None });
+                    outcomes.push(ImportOutcome {
+                        file,
+                        ok: true,
+                        error: None,
+                    });
                 }
-                Err(error) => outcomes.push(ImportOutcome { file, ok: false, error: Some(error) }),
+                Err(error) => outcomes.push(ImportOutcome {
+                    file,
+                    ok: false,
+                    error: Some(error),
+                }),
             }
         }
 
@@ -746,7 +788,12 @@ impl AppState {
                         existing.name = name;
                         existing.duration_ms = duration_ms;
                     } else {
-                        sounds.push(SavedSound { id, name, duration_ms, hotkey: None });
+                        sounds.push(SavedSound {
+                            id,
+                            name,
+                            duration_ms,
+                            hotkey: None,
+                        });
                     }
                 }
                 sort_sounds(&mut sounds);
@@ -762,7 +809,11 @@ impl AppState {
         outcomes
     }
 
-    fn import_one(&self, src: &Path, lib_canon: Option<&Path>) -> Result<(String, String, decode::PreparedImport), String> {
+    fn import_one(
+        &self,
+        src: &Path,
+        lib_canon: Option<&Path>,
+    ) -> Result<(String, String, decode::PreparedImport), String> {
         let meta = fs::metadata(src).map_err(|e| format!("file not accessible: {e}"))?;
         if !meta.is_file() {
             return Err("not a regular file".into());
@@ -798,8 +849,8 @@ impl AppState {
                 let mut input = fs::File::open(src)
                     .map_err(|e| format!("open source: {e}"))?
                     .take(MAX_IMPORT_BYTES + 1);
-                let copied = std::io::copy(&mut input, &mut out)
-                    .map_err(|e| format!("copy file: {e}"))?;
+                let copied =
+                    std::io::copy(&mut input, &mut out).map_err(|e| format!("copy file: {e}"))?;
                 if copied > MAX_IMPORT_BYTES {
                     return Err(format!(
                         "file is larger than {} MiB",
@@ -869,11 +920,19 @@ impl AppState {
         }
     }
 
-    pub fn attach_app(&self, id: &str, kind: AppKind, attach: bool) -> Result<Vec<AppEntry>, String> {
+    pub fn attach_app(
+        &self,
+        id: &str,
+        kind: AppKind,
+        attach: bool,
+    ) -> Result<Vec<AppEntry>, String> {
         let Some(backend) = self.backend() else {
             return Err("no audio backend is available".into());
         };
-        if attach && kind == AppKind::Playback && !self.settings.read().unwrap().allow_multiple_output_apps {
+        if attach
+            && kind == AppKind::Playback
+            && !self.settings.read().unwrap().allow_multiple_output_apps
+        {
             for app in backend.list_apps() {
                 if app.kind == AppKind::Playback && app.attached && app.id != id {
                     let _ = backend.set_attached(&app.id, AppKind::Playback, false);
@@ -901,7 +960,13 @@ impl AppState {
     /// new sound is played so a refresh never allocates the whole library.
     pub fn refresh_library(&self) -> Result<LibrarySummary, String> {
         let _library_guard = self.library_op.lock().unwrap();
-        let before: HashSet<String> = self.sounds.read().unwrap().iter().map(|s| s.id.clone()).collect();
+        let before: HashSet<String> = self
+            .sounds
+            .read()
+            .unwrap()
+            .iter()
+            .map(|s| s.id.clone())
+            .collect();
         let changed = {
             let mut sounds = self.sounds.write().unwrap();
             sync_library_metadata(&mut sounds, &self.library_dir)
@@ -909,10 +974,24 @@ impl AppState {
         // Explicit refresh also invalidates cached PCM so a same-name file
         // replaced externally plays its new contents and re-detects duration.
         self.pcm.write().unwrap().clear();
-        let after: Vec<String> = self.sounds.read().unwrap().iter().map(|s| s.id.clone()).collect();
+        let after: Vec<String> = self
+            .sounds
+            .read()
+            .unwrap()
+            .iter()
+            .map(|s| s.id.clone())
+            .collect();
         let after_set: HashSet<&str> = after.iter().map(String::as_str).collect();
-        let added: Vec<String> = after.iter().filter(|id| !before.contains(*id)).cloned().collect();
-        let removed: Vec<String> = before.iter().filter(|id| !after_set.contains(id.as_str())).cloned().collect();
+        let added: Vec<String> = after
+            .iter()
+            .filter(|id| !before.contains(*id))
+            .cloned()
+            .collect();
+        let removed: Vec<String> = before
+            .iter()
+            .filter(|id| !after_set.contains(id.as_str()))
+            .cloned()
+            .collect();
 
         for id in &removed {
             self.stop_sound(id);
@@ -946,7 +1025,9 @@ impl AppState {
         match fs::read_dir(&self.library_dir) {
             Ok(entries) => {
                 for entry in entries.flatten() {
-                    let Ok(file_type) = entry.file_type() else { continue };
+                    let Ok(file_type) = entry.file_type() else {
+                        continue;
+                    };
                     if !file_type.is_file() {
                         continue; // skip directories and symlinks (no follow)
                     }
@@ -974,8 +1055,17 @@ impl AppState {
             let mut sounds = self.sounds.write().unwrap();
             sync_library_metadata(&mut sounds, &self.library_dir);
         }
-        let remaining: HashSet<String> = self.sounds.read().unwrap().iter().map(|s| s.id.clone()).collect();
-        self.pcm.write().unwrap().retain(|id| remaining.contains(id));
+        let remaining: HashSet<String> = self
+            .sounds
+            .read()
+            .unwrap()
+            .iter()
+            .map(|s| s.id.clone())
+            .collect();
+        self.pcm
+            .write()
+            .unwrap()
+            .retain(|id| remaining.contains(id));
         self.sync_hotkey_state();
         let save_result = self.save_config();
         let _ = self.app.emit("library-changed", ());
@@ -994,13 +1084,24 @@ impl AppState {
 
     fn build_debug_report(&self) -> String {
         let dto = self.state_dto();
-        let (cache_entries, cache_bytes, cache_budget, cache_map) = self.pcm.read().unwrap().snapshot();
+        let (cache_entries, cache_bytes, cache_budget, cache_map) =
+            self.pcm.read().unwrap().snapshot();
         let mut report = String::new();
-        report.push_str(&format!("bubu {} debug report\n", env!("CARGO_PKG_VERSION")));
-        report.push_str(&format!("generated_unix: {}\n", diagnostics::unix_time_secs()));
+        report.push_str(&format!(
+            "bubu {} debug report\n",
+            env!("CARGO_PKG_VERSION")
+        ));
+        report.push_str(&format!(
+            "generated_unix: {}\n",
+            diagnostics::unix_time_secs()
+        ));
         report.push_str(&format!(
             "build: {} ({})\n",
-            if cfg!(debug_assertions) { "debug" } else { "release" },
+            if cfg!(debug_assertions) {
+                "debug"
+            } else {
+                "release"
+            },
             env!("CARGO_PKG_NAME")
         ));
         let exe = std::env::current_exe().ok();
@@ -1038,7 +1139,10 @@ impl AppState {
             Ok(_) => "not a regular file".into(),
             Err(_) => "missing".into(),
         };
-        report.push_str(&format!("config: {:?} | {config_state}\n", self.config_path));
+        report.push_str(&format!(
+            "config: {:?} | {config_state}\n",
+            self.config_path
+        ));
         let library_state = match fs::symlink_metadata(&self.library_dir) {
             Ok(meta) if meta.file_type().is_dir() => "directory",
             Ok(_) => "not a directory",
@@ -1065,7 +1169,10 @@ impl AppState {
         ));
 
         report.push_str("settings:\n");
-        for line in serde_json::to_string_pretty(&dto.settings).unwrap_or_default().lines() {
+        for line in serde_json::to_string_pretty(&dto.settings)
+            .unwrap_or_default()
+            .lines()
+        {
             report.push_str("  ");
             report.push_str(line);
             report.push('\n');
@@ -1112,10 +1219,7 @@ impl AppState {
             bound_sounds,
             dto.settings.stop_hotkey.is_some()
         ));
-        report.push_str(&format!(
-            "now_playing ({}):\n",
-            dto.now_playing.len()
-        ));
+        report.push_str(&format!("now_playing ({}):\n", dto.now_playing.len()));
         for now in &dto.now_playing {
             report.push_str(&format!("  - id={:?} name={:?}\n", now.sound_id, now.name));
         }
@@ -1196,8 +1300,12 @@ fn write_debug_report(path: &str, report: &str) -> Result<(), String> {
     }
     // Validate the opened descriptor itself (not a prior stat) before truncating
     // or writing, so a symlink/FIFO/device swap cannot redirect the report.
-    let mut file = opts.open(path).map_err(|e| format!("open debug report: {e}"))?;
-    let meta = file.metadata().map_err(|e| format!("inspect debug report: {e}"))?;
+    let mut file = opts
+        .open(path)
+        .map_err(|e| format!("open debug report: {e}"))?;
+    let meta = file
+        .metadata()
+        .map_err(|e| format!("inspect debug report: {e}"))?;
     if !meta.is_file() {
         return Err("debug report path must be a regular file".into());
     }
@@ -1220,12 +1328,16 @@ fn sync_library_metadata(sounds: &mut Vec<SavedSound>, library_dir: &Path) -> bo
     let mut scan_ids: Vec<String> = Vec::new();
     if let Ok(entries) = fs::read_dir(library_dir) {
         for entry in entries.flatten() {
-            let Ok(file_type) = entry.file_type() else { continue };
+            let Ok(file_type) = entry.file_type() else {
+                continue;
+            };
             if !file_type.is_file() {
                 continue; // no symlink following, no subdirectories
             }
             let path = entry.path();
-            let Some(ext) = path.extension().and_then(|e| e.to_str()) else { continue };
+            let Some(ext) = path.extension().and_then(|e| e.to_str()) else {
+                continue;
+            };
             if !decode::supported_extension(ext) {
                 continue;
             }
@@ -1242,34 +1354,34 @@ fn sync_library_metadata(sounds: &mut Vec<SavedSound>, library_dir: &Path) -> bo
     let mut changed = sounds.len() != before_len;
 
     let mut known: HashSet<String> = sounds.iter().map(|s| s.id.clone()).collect();
-        for id in &scan_ids {
-            if !known.contains(id.as_str()) {
-                sounds.push(SavedSound {
-                    id: id.clone(),
-                    name: pretty_name(id),
-                    duration_ms: 0,
-                    hotkey: None,
-                });
-                known.insert(id.clone());
+    for id in &scan_ids {
+        if !known.contains(id.as_str()) {
+            sounds.push(SavedSound {
+                id: id.clone(),
+                name: pretty_name(id),
+                duration_ms: 0,
+                hotkey: None,
+            });
+            known.insert(id.clone());
+            changed = true;
+        }
+    }
+    // Existing configs predate the cached duration field; fill missing
+    // durations from container headers without decoding any PCM.
+    // Refresh cached durations from headers for every entry; this catches
+    // externally replaced files whose duration changed (and old configs
+    // that predate the duration field).
+    for sound in sounds.iter_mut() {
+        if let Some(ms) =
+            decode::probe_duration_ms(&library_dir.join(&sound.id)).filter(|ms| *ms > 0)
+        {
+            if ms != sound.duration_ms {
+                sound.duration_ms = ms;
                 changed = true;
             }
         }
-        // Existing configs predate the cached duration field; fill missing
-        // durations from container headers without decoding any PCM.
-        // Refresh cached durations from headers for every entry; this catches
-        // externally replaced files whose duration changed (and old configs
-        // that predate the duration field).
-        for sound in sounds.iter_mut() {
-            if let Some(ms) =
-                decode::probe_duration_ms(&library_dir.join(&sound.id)).filter(|ms| *ms > 0)
-            {
-                if ms != sound.duration_ms {
-                    sound.duration_ms = ms;
-                    changed = true;
-                }
-            }
-        }
-        sort_sounds(sounds);
+    }
+    sort_sounds(sounds);
     if ensure_unique_names(sounds) {
         changed = true;
     }
@@ -1348,12 +1460,16 @@ fn collect_audio_files(root: &Path) -> Result<Vec<PathBuf>, String> {
     while let Some((dir, depth)) = stack.pop() {
         dirs_seen += 1;
         if dirs_seen > MAX_DIRS {
-            return Err(format!("folder has more than {MAX_DIRS} subfolders; pick a smaller folder"));
+            return Err(format!(
+                "folder has more than {MAX_DIRS} subfolders; pick a smaller folder"
+            ));
         }
-        let entries = fs::read_dir(&dir)
-            .map_err(|e| format!("read folder {}: {e}", dir.display()))?;
+        let entries =
+            fs::read_dir(&dir).map_err(|e| format!("read folder {}: {e}", dir.display()))?;
         for entry in entries.flatten() {
-            let Ok(file_type) = entry.file_type() else { continue };
+            let Ok(file_type) = entry.file_type() else {
+                continue;
+            };
             if file_type.is_symlink() {
                 continue;
             }
@@ -1378,7 +1494,9 @@ fn collect_audio_files(root: &Path) -> Result<Vec<PathBuf>, String> {
                     continue;
                 }
                 if files.len() >= MAX_FILES {
-                    return Err(format!("folder has more than {MAX_FILES} audio files; pick a smaller folder"));
+                    return Err(format!(
+                        "folder has more than {MAX_FILES} audio files; pick a smaller folder"
+                    ));
                 }
                 files.push(entry.path());
             }
@@ -1391,9 +1509,15 @@ fn collect_audio_files(root: &Path) -> Result<Vec<PathBuf>, String> {
 
 /// Atomically reserve a new library filename with `create_new` + `O_NOFOLLOW`,
 /// so a concurrent file or a symlink can never be overwritten.
-fn create_unique_file(library_dir: &Path, file_name: &str) -> Result<(String, PathBuf, fs::File), String> {
+fn create_unique_file(
+    library_dir: &Path,
+    file_name: &str,
+) -> Result<(String, PathBuf, fs::File), String> {
     let path = Path::new(file_name);
-    let stem = path.file_stem().and_then(|s| s.to_str()).unwrap_or(file_name);
+    let stem = path
+        .file_stem()
+        .and_then(|s| s.to_str())
+        .unwrap_or(file_name);
     let ext = path.extension().and_then(|e| e.to_str());
     for n in 1..=9999 {
         let candidate = if n == 1 {
@@ -1410,7 +1534,8 @@ fn create_unique_file(library_dir: &Path, file_name: &str) -> Result<(String, Pa
         #[cfg(unix)]
         {
             use std::os::unix::fs::OpenOptionsExt;
-            opts.mode(0o600).custom_flags(libc::O_NOFOLLOW | libc::O_CLOEXEC);
+            opts.mode(0o600)
+                .custom_flags(libc::O_NOFOLLOW | libc::O_CLOEXEC);
         }
         match opts.open(&dest) {
             Ok(file) => return Ok((candidate, dest, file)),
@@ -1481,7 +1606,10 @@ mod tests {
         assert!(sync_library_metadata(&mut sounds, &dir));
         let ids: Vec<&str> = sounds.iter().map(|s| s.id.as_str()).collect();
         assert_eq!(ids, vec!["a.wav", "b.wav"]);
-        assert!(!sync_library_metadata(&mut sounds, &dir), "second scan must be a no-op");
+        assert!(
+            !sync_library_metadata(&mut sounds, &dir),
+            "second scan must be a no-op"
+        );
         let _ = fs::remove_dir_all(&dir);
     }
 
@@ -1533,7 +1661,10 @@ mod tests {
         write_debug_report(normal.to_str().unwrap(), "report-body").unwrap();
         assert_eq!(fs::read_to_string(&normal).unwrap(), "report-body");
         use std::os::unix::fs::PermissionsExt;
-        assert_eq!(fs::metadata(&normal).unwrap().permissions().mode() & 0o777, 0o600);
+        assert_eq!(
+            fs::metadata(&normal).unwrap().permissions().mode() & 0o777,
+            0o600
+        );
         let _ = fs::remove_dir_all(&dir);
     }
 
@@ -1556,7 +1687,10 @@ mod tests {
         let _ = cache.get("a"); // make "a" more recent than "b"
         cache.insert("c".into(), clip(4));
         assert!(cache.contains("a") && cache.contains("c"));
-        assert!(!cache.contains("b"), "least recently used clip must be evicted");
+        assert!(
+            !cache.contains("b"),
+            "least recently used clip must be evicted"
+        );
         assert!(cache.bytes <= cache.budget);
         cache.insert("oversized".into(), clip(16)); // 64 bytes > budget
         assert!(!cache.contains("oversized"));

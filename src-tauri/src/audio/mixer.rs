@@ -125,7 +125,10 @@ impl Mixer {
                 }
                 self.voices.push(Voice {
                     sound_id,
-                    audio: VoiceAudio::Pcm { pcm, positions: [0, 0] },
+                    audio: VoiceAudio::Pcm {
+                        pcm,
+                        positions: [0, 0],
+                    },
                     done: [false, false],
                 });
             }
@@ -247,10 +250,18 @@ mod tests {
         mixer.play("b".into(), decoded(vec![0.6, 0.6, 0.6, 0.6]));
         let mut local = vec![0.0; 4];
         mixer.mix(Target::Local, &mut local);
-        assert!((local[0] - 0.6).abs() < 1e-6, "two 0.6 voices at 50% gain = 0.6, got {}", local[0]);
+        assert!(
+            (local[0] - 0.6).abs() < 1e-6,
+            "two 0.6 voices at 50% gain = 0.6, got {}",
+            local[0]
+        );
         let mut out = vec![0.0; 4];
         mixer.mix(Target::Remote, &mut out);
-        assert!((out[0] - 1.0).abs() < 1e-6, "clipped to 1.0, got {}", out[0]);
+        assert!(
+            (out[0] - 1.0).abs() < 1e-6,
+            "clipped to 1.0, got {}",
+            out[0]
+        );
     }
 
     #[test]

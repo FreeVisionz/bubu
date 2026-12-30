@@ -50,7 +50,9 @@ impl Tracker {
         let _ = thread::Builder::new()
             .name("bubu-tracker".into())
             .spawn(move || loop {
-                let Some(tracker) = weak.upgrade() else { return };
+                let Some(tracker) = weak.upgrade() else {
+                    return;
+                };
                 let mut inner = tracker.inner.lock().unwrap();
                 loop {
                     if inner.stop {
@@ -141,7 +143,13 @@ impl Tracker {
     }
 }
 
-fn record_started(entries: &mut Vec<Entry>, sound_id: &str, name: &str, ends_at: Instant, exclusive: bool) {
+fn record_started(
+    entries: &mut Vec<Entry>,
+    sound_id: &str,
+    name: &str,
+    ends_at: Instant,
+    exclusive: bool,
+) {
     if exclusive {
         entries.clear();
     }
@@ -181,15 +189,30 @@ mod tests {
         let t1 = now + Duration::from_millis(500);
         let t2 = now + Duration::from_millis(900);
         record_started(&mut entries, "a", "A", t1, false);
-        record_started(&mut entries, "a", "A", now + Duration::from_millis(200), false);
+        record_started(
+            &mut entries,
+            "a",
+            "A",
+            now + Duration::from_millis(200),
+            false,
+        );
         assert_eq!(entries.len(), 1);
-        assert_eq!(entries[0].ends_at, t1, "shorter repeat must not shorten playback");
+        assert_eq!(
+            entries[0].ends_at, t1,
+            "shorter repeat must not shorten playback"
+        );
 
         record_started(&mut entries, "b", "B", t2, true);
         assert_eq!(entries.len(), 1);
         assert_eq!(entries[0].sound_id, "b");
         let snap = snapshot_from(&entries, now);
-        assert_eq!(snap, vec![NowPlaying { sound_id: "b".into(), name: "B".into() }]);
+        assert_eq!(
+            snap,
+            vec![NowPlaying {
+                sound_id: "b".into(),
+                name: "B".into()
+            }]
+        );
         assert!(snapshot_from(&entries, t2).is_empty());
     }
 }

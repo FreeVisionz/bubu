@@ -111,7 +111,9 @@ fn install_signal_handlers() {
             .name("bubu-signals".into())
             .spawn(move || loop {
                 let mut sig: libc::c_int = 0;
-                if libc::sigwait(&set, &mut sig) == 0 && (sig == libc::SIGTERM || sig == libc::SIGINT) {
+                if libc::sigwait(&set, &mut sig) == 0
+                    && (sig == libc::SIGTERM || sig == libc::SIGINT)
+                {
                     if let Some(state) = APP_STATE.get() {
                         state.shutdown();
                     }

@@ -4,9 +4,10 @@
 
 ## Testing
 
-- [ ] `npm run check`
-- [ ] `npm run build`
-- [ ] `cargo test --manifest-path src-tauri/Cargo.toml`
+ - [ ] `npm run check`
+ - [ ] `npm run build`
+ - [ ] `cargo fmt --manifest-path src-tauri/Cargo.toml --all -- --check`
+ - [ ] `cargo test --manifest-path src-tauri/Cargo.toml`
 - [ ] `cargo clippy --manifest-path src-tauri/Cargo.toml --all-targets -- -D warnings`
 - [ ] Manual audio/UI check if relevant (mention backend and Wayland/X11)
 

@@ -38,8 +38,8 @@ const STREAM_THREAD_STACK: usize = 512 * 1024;
 /// A target that stops consuming (broken Pulse stream, paused PipeWire stream)
 /// stops holding back the ring after this long; if it recovers it resyncs to
 /// the start of the live ring instead of wedging playback forever.
- const STREAM_TARGET_STALE: Duration = Duration::from_millis(500);
- const STREAM_TARGET_START_GRACE: Duration = Duration::from_millis(500);
+const STREAM_TARGET_STALE: Duration = Duration::from_millis(500);
+const STREAM_TARGET_START_GRACE: Duration = Duration::from_millis(500);
 /// A stream that ends more than this much before its expected duration was
 /// truncated or replaced mid-playback; report it instead of silently showing
 /// PLAYING until the nominal end.
@@ -58,12 +58,12 @@ pub type NoticeFn = Arc<dyn Fn(String) + Send + Sync>;
 
 /// Metadata for a long clip that will be streamed on each playback.
 #[derive(Clone)]
- pub struct StreamClip {
-     pub path: PathBuf,
-     pub on_error: Option<NoticeFn>,
-     /// Duration used for the now-playing timer and early-EOF detection.
-     pub expected_duration_ms: u64,
- }
+pub struct StreamClip {
+    pub path: PathBuf,
+    pub on_error: Option<NoticeFn>,
+    /// Duration used for the now-playing timer and early-EOF detection.
+    pub expected_duration_ms: u64,
+}
 
 /// What state hands to a backend for one playback request.
 pub enum PlaybackClip {
@@ -77,11 +77,11 @@ impl PlaybackClip {
     pub fn prepare(self) -> Result<PreparedClip, String> {
         match self {
             PlaybackClip::Pcm(pcm) => Ok(PreparedClip::Pcm(pcm)),
-             PlaybackClip::Stream(clip) => Ok(PreparedClip::Stream(StreamVoiceHandle::start(
-                 &clip.path,
-                 clip.on_error,
-                 clip.expected_duration_ms,
-             )?)),
+            PlaybackClip::Stream(clip) => Ok(PreparedClip::Stream(StreamVoiceHandle::start(
+                &clip.path,
+                clip.on_error,
+                clip.expected_duration_ms,
+            )?)),
         }
     }
 }
@@ -95,7 +95,20 @@ pub enum PreparedClip {
 pub fn supported_extension(ext: &str) -> bool {
     matches!(
         ext.to_ascii_lowercase().as_str(),
-        "mp3" | "wav" | "flac" | "ogg" | "oga" | "opus" | "mka" | "mkv" | "m4a" | "mp4" | "aac" | "caf" | "aiff" | "webm"
+        "mp3"
+            | "wav"
+            | "flac"
+            | "ogg"
+            | "oga"
+            | "opus"
+            | "mka"
+            | "mkv"
+            | "m4a"
+            | "mp4"
+            | "aac"
+            | "caf"
+            | "aiff"
+            | "webm"
     )
 }
 
@@ -114,7 +127,12 @@ pub fn probe_duration_ms(path: &Path) -> Option<u64> {
         hint.with_extension(ext);
     }
     let format = symphonia::default::get_probe()
-        .probe(&hint, mss, FormatOptions::default(), MetadataOptions::default())
+        .probe(
+            &hint,
+            mss,
+            FormatOptions::default(),
+            MetadataOptions::default(),
+        )
         .ok()?;
     let track = format.default_track(TrackType::Audio)?;
     if let Some(frames) = track.num_frames {
@@ -179,17 +197,28 @@ impl StreamingDecoder {
             hint.with_extension(ext);
         }
         let format = symphonia::default::get_probe()
-            .probe(&hint, mss, FormatOptions::default(), MetadataOptions::default())
+            .probe(
+                &hint,
+                mss,
+                FormatOptions::default(),
+                MetadataOptions::default(),
+            )
             .map_err(|e| format!("unsupported or damaged audio file: {e}"))?;
 
         let (track_id, header_rate, params_owned) = {
-            let track = format.default_track(TrackType::Audio).ok_or("no audio track found")?;
+            let track = format
+                .default_track(TrackType::Audio)
+                .ok_or("no audio track found")?;
             let params = track
                 .codec_params
                 .as_ref()
                 .and_then(|p| p.audio())
                 .ok_or("missing audio codec parameters")?;
-            (track.id, params.sample_rate.filter(|r| *r > 0), params.clone())
+            (
+                track.id,
+                params.sample_rate.filter(|r| *r > 0),
+                params.clone(),
+            )
         };
         if let Some(rate) = header_rate {
             if !(MIN_SAMPLE_RATE..=MAX_SAMPLE_RATE).contains(&rate) {
@@ -254,7 +283,10 @@ impl StreamingDecoder {
             if packet.track_id != self.track_id {
                 continue;
             }
-            let decoded = self.decoder.decode(&packet).map_err(|e| format!("decode error: {e}"))?;
+            let decoded = self
+                .decoder
+                .decode(&packet)
+                .map_err(|e| format!("decode error: {e}"))?;
             let frame_count = decoded.frames();
             if frame_count == 0 {
                 continue;
@@ -283,9 +315,8 @@ impl StreamingDecoder {
                 .checked_add(frame_count as u64)
                 .ok_or("audio is too large")?;
             // Check duration in integer arithmetic before accepting the packet.
-            let duration_exceeded = next_frames
-                .saturating_mul(1000)
-                > MAX_DURATION_MS.saturating_mul(self.rate as u64);
+            let duration_exceeded =
+                next_frames.saturating_mul(1000) > MAX_DURATION_MS.saturating_mul(self.rate as u64);
             if duration_exceeded {
                 return Err(too_long_error());
             }
@@ -304,7 +335,11 @@ impl StreamingDecoder {
             for frame in 0..frame_count {
                 let base = frame * ch;
                 let left = self.scratch[base];
-                let right = if ch >= 2 { self.scratch[base + 1] } else { left };
+                let right = if ch >= 2 {
+                    self.scratch[base + 1]
+                } else {
+                    left
+                };
                 self.packet_stereo.push(left);
                 self.packet_stereo.push(right);
             }
@@ -388,10 +423,7 @@ impl StreamingDecoder {
         if self.input_frames == 0 || !self.initialized {
             return Err("file contains no audio".into());
         }
-        let target_frames = self
-            .input_frames
-            .saturating_mul(SAMPLE_RATE as u64)
-            / self.rate as u64;
+        let target_frames = self.input_frames.saturating_mul(SAMPLE_RATE as u64) / self.rate as u64;
         // Downsampling can emit one extra frame before EOF; drop it from the
         // pending tail when it has not yet been handed to a caller.
         while self.output_frames > target_frames {
@@ -582,7 +614,9 @@ impl StreamVoiceHandle {
             .name("bubu-stream".into())
             .stack_size(STREAM_THREAD_STACK)
             .spawn(move || {
-                if let Err(e) = stream_decode_loop(decoder, thread_shared.clone(), expected_duration_ms) {
+                if let Err(e) =
+                    stream_decode_loop(decoder, thread_shared.clone(), expected_duration_ms)
+                {
                     eprintln!("bubu: stream decode failed: {e}");
                     let notify = {
                         let mut st = thread_shared.lock();
@@ -697,11 +731,11 @@ impl StreamVoiceHandle {
     }
 }
 
- fn stream_decode_loop(
-     mut decoder: StreamingDecoder,
-     shared: Arc<StreamShared>,
-     expected_duration_ms: u64,
- ) -> Result<(), String> {
+fn stream_decode_loop(
+    mut decoder: StreamingDecoder,
+    shared: Arc<StreamShared>,
+    expected_duration_ms: u64,
+) -> Result<(), String> {
     let mut produced: u64 = 0;
     loop {
         {
@@ -759,9 +793,8 @@ impl StreamVoiceHandle {
             shared.wake.notify_all();
             break;
         }
-         if chunk.eof {
-            let expected_frames =
-                expected_duration_ms.saturating_mul(SAMPLE_RATE as u64) / 1000;
+        if chunk.eof {
+            let expected_frames = expected_duration_ms.saturating_mul(SAMPLE_RATE as u64) / 1000;
             let tolerance_frames =
                 STREAM_EARLY_EOF_TOLERANCE_MS.saturating_mul(SAMPLE_RATE as u64) / 1000;
             if expected_frames > tolerance_frames
@@ -777,7 +810,7 @@ impl StreamVoiceHandle {
             st.eof = true;
             shared.wake.notify_all();
             return Ok(());
-         }
+        }
         drop(st);
     }
 }
@@ -832,7 +865,11 @@ mod tests {
         // 2 frames at 8 kHz -> 12 frames at 48 kHz, stereo, ~0.5 amplitude.
         assert_eq!(decoded.frames, 12);
         assert_eq!(decoded.pcm.len(), 24);
-        assert!((decoded.pcm[0] - 0.5).abs() < 0.02, "first sample {}", decoded.pcm[0]);
+        assert!(
+            (decoded.pcm[0] - 0.5).abs() < 0.02,
+            "first sample {}",
+            decoded.pcm[0]
+        );
         let last_left = decoded.pcm[(decoded.frames - 1) * 2];
         assert!(last_left < -0.4, "last sample {last_left}");
     }
@@ -923,7 +960,10 @@ mod tests {
     fn prepare_import_streams_long_clips_and_keeps_short_pcm() {
         let short = temp_path("import-short");
         write_wav(&short, 48_000, 1, &vec![1000i16; 4_800]); // 100 ms
-        assert!(matches!(prepare_import(&short).unwrap(), PreparedImport::Pcm(_)));
+        assert!(matches!(
+            prepare_import(&short).unwrap(),
+            PreparedImport::Pcm(_)
+        ));
         let _ = std::fs::remove_file(&short);
 
         let long = temp_path("import-long");
@@ -970,7 +1010,10 @@ mod tests {
                 done_remote = handle.mix_add(1, 256, 1.0, &mut out);
             }
             if chunks < 2 {
-                assert!(out.iter().any(|x| x.abs() > 0.1), "stream must produce audio");
+                assert!(
+                    out.iter().any(|x| x.abs() > 0.1),
+                    "stream must produce audio"
+                );
             }
             chunks += 1;
             let st = handle.shared.lock();
@@ -979,14 +1022,20 @@ mod tests {
             thread::sleep(Duration::from_millis(5));
         }
         assert!(done_local && done_remote, "stream should reach EOF");
-        assert!(chunks < 200, "250 ms at 256 frames should finish well under 200 chunks");
+        assert!(
+            chunks < 200,
+            "250 ms at 256 frames should finish well under 200 chunks"
+        );
         drop(handle);
         // Dropping the voice must wake and stop the decoder thread promptly.
         let deadline = Instant::now() + Duration::from_secs(2);
         while weak.upgrade().is_some() && Instant::now() < deadline {
             thread::sleep(Duration::from_millis(5));
         }
-        assert!(weak.upgrade().is_none(), "stream decoder thread must exit after drop");
+        assert!(
+            weak.upgrade().is_none(),
+            "stream decoder thread must exit after drop"
+        );
         let _ = std::fs::remove_file(&path);
     }
 
@@ -1012,8 +1061,15 @@ mod tests {
         while noticed.lock().unwrap().is_none() && Instant::now() < deadline {
             thread::sleep(Duration::from_millis(10));
         }
-        let message = noticed.lock().unwrap().clone().expect("early EOF must notify");
-        assert!(message.contains("ended early"), "unexpected notice: {message}");
+        let message = noticed
+            .lock()
+            .unwrap()
+            .clone()
+            .expect("early EOF must notify");
+        assert!(
+            message.contains("ended early"),
+            "unexpected notice: {message}"
+        );
         drop(handle);
         let _ = std::fs::remove_file(&path);
     }
@@ -1031,7 +1087,10 @@ mod tests {
         while weak.upgrade().is_some() && Instant::now() < deadline {
             thread::sleep(Duration::from_millis(5));
         }
-        assert!(weak.upgrade().is_none(), "cancelled decoder thread must exit promptly");
+        assert!(
+            weak.upgrade().is_none(),
+            "cancelled decoder thread must exit promptly"
+        );
         let _ = std::fs::remove_file(&path);
     }
 }

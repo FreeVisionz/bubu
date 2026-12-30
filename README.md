@@ -43,7 +43,7 @@ npx tauri build --no-bundle
 ./src-tauri/target/release/bubu
 ```
 
-For development: `npm run tauri dev`. Checks: `npm run check`, `npm run build`, `cargo test --manifest-path src-tauri/Cargo.toml`, and `cargo clippy --manifest-path src-tauri/Cargo.toml --all-targets -- -D warnings`.
+For development: `npm run tauri dev`. Checks: `npm run check`, `npm run build`, `cargo fmt --manifest-path src-tauri/Cargo.toml --all -- --check`, `cargo test --manifest-path src-tauri/Cargo.toml`, and `cargo clippy --manifest-path src-tauri/Cargo.toml --all-targets -- -D warnings`.
 
 ## Known quirks
 

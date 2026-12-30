@@ -57,7 +57,12 @@ impl HotkeyState {
         if *self.stop_key.read().unwrap() == Some(evdev) {
             return Some(Action::StopAll);
         }
-        self.sound_keys.read().unwrap().get(&evdev).cloned().map(Action::Play)
+        self.sound_keys
+            .read()
+            .unwrap()
+            .get(&evdev)
+            .cloned()
+            .map(Action::Play)
     }
 
     /// True when `evdev` is currently bound to a sound or to stop-all. Used to
@@ -130,12 +135,19 @@ impl HotkeyState {
         if report.keyboards > 0 {
             // Device names are intentionally not exposed in status; only totals
             // and actionable warnings (permission/limits) appear.
-            let mut detail = format!("{} keyboard{}", report.keyboards, if report.keyboards == 1 { "" } else { "s" });
+            let mut detail = format!(
+                "{} keyboard{}",
+                report.keyboards,
+                if report.keyboards == 1 { "" } else { "s" }
+            );
             if !report.notes.is_empty() {
                 detail.push_str("; ");
                 detail.push_str(&report.notes.join("; "));
             }
-            *self.status.write().unwrap() = HotkeyStatus { status: "evdev".into(), detail };
+            *self.status.write().unwrap() = HotkeyStatus {
+                status: "evdev".into(),
+                detail,
+            };
             return;
         }
 

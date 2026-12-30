@@ -37,14 +37,20 @@ pub struct EvdevReport {
 }
 
 fn is_keyboard(dev: &Device) -> bool {
-    let Some(keys) = dev.supported_keys() else { return false };
+    let Some(keys) = dev.supported_keys() else {
+        return false;
+    };
     // Full keyboards have alphabetical keys and a space bar. This filters out
     // mice, touchpads, consumer-control/multimedia-only HID interfaces and power buttons.
-    keys.contains(KeyCode::KEY_A) && keys.contains(KeyCode::KEY_SPACE) && keys.contains(KeyCode::KEY_ENTER)
+    keys.contains(KeyCode::KEY_A)
+        && keys.contains(KeyCode::KEY_SPACE)
+        && keys.contains(KeyCode::KEY_ENTER)
 }
 
 fn event_paths() -> Vec<PathBuf> {
-    let Ok(dir) = std::fs::read_dir("/dev/input") else { return Vec::new() };
+    let Ok(dir) = std::fs::read_dir("/dev/input") else {
+        return Vec::new();
+    };
     let mut paths: Vec<PathBuf> = dir
         .filter_map(|e| e.ok())
         .map(|e| e.path())
@@ -107,10 +113,7 @@ fn try_add(
         }
     }
     let cb = forward.clone();
-    let name = path
-        .file_name()
-        .and_then(|n| n.to_str())
-        .unwrap_or("event");
+    let name = path.file_name().and_then(|n| n.to_str()).unwrap_or("event");
     let watch_path = path.to_path_buf();
     let watch_active = active.clone();
     let watch_known = known.clone();
@@ -227,7 +230,9 @@ pub fn spawn(forward: Arc<dyn Fn(u32) + Send + Sync>) -> EvdevReport {
             Outcome::Denied => permission_denied += 1,
             Outcome::Limit => {
                 if notes.is_empty() {
-                    notes.push(format!("more than {MAX_KEYBOARDS} keyboards; extra devices ignored"));
+                    notes.push(format!(
+                        "more than {MAX_KEYBOARDS} keyboards; extra devices ignored"
+                    ));
                 }
             }
             Outcome::Error(e) => {

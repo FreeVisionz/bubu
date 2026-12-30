@@ -50,7 +50,11 @@ fn env_value(key: &str) -> String {
 }
 
 fn yes_no(value: bool) -> &'static str {
-    if value { "yes" } else { "no" }
+    if value {
+        "yes"
+    } else {
+        "no"
+    }
 }
 
 pub fn environment_lines() -> Vec<String> {
@@ -183,7 +187,9 @@ fn parse_status(pid: u32, text: &str) -> Option<ProcInfo> {
     let mut rss_kb = 0;
     let mut threads = 0;
     for line in text.lines() {
-        let Some((key, value)) = line.split_once(':') else { continue };
+        let Some((key, value)) = line.split_once(':') else {
+            continue;
+        };
         let value = value.trim();
         match key {
             "Name" => name = value.to_string(),
@@ -199,14 +205,22 @@ fn parse_status(pid: u32, text: &str) -> Option<ProcInfo> {
             _ => {}
         }
     }
-    ppid.map(|ppid| ProcInfo { pid, ppid, name, rss_kb, threads })
+    ppid.map(|ppid| ProcInfo {
+        pid,
+        ppid,
+        name,
+        rss_kb,
+        threads,
+    })
 }
 
 fn parse_smaps_rollup(text: &str) -> (Option<u64>, Option<u64>) {
     let mut pss = None;
     let mut private_dirty = None;
     for line in text.lines() {
-        let Some((key, value)) = line.split_once(':') else { continue };
+        let Some((key, value)) = line.split_once(':') else {
+            continue;
+        };
         let kb = value
             .split_whitespace()
             .next()
@@ -288,7 +302,9 @@ fn descendants_of(root: u32, processes: &HashMap<u32, ProcInfo>) -> Vec<ProcInfo
     let mut seen = HashSet::from([root]);
     let mut result = Vec::new();
     while let Some(pid) = queue.pop_front() {
-        let Some(kids) = children.get(&pid) else { continue };
+        let Some(kids) = children.get(&pid) else {
+            continue;
+        };
         for &kid in kids {
             if result.len() >= 64 || !seen.insert(kid) {
                 continue;
@@ -356,10 +372,18 @@ pub fn process_memory_lines() -> Vec<String> {
     lines
 }
 
-pub fn report_metadata_lines(pid: u32, uptime_secs: u64, exe: Option<&std::path::Path>) -> Vec<String> {
+pub fn report_metadata_lines(
+    pid: u32,
+    uptime_secs: u64,
+    exe: Option<&std::path::Path>,
+) -> Vec<String> {
     vec![
         format!("pid={pid} uptime={uptime_secs}s"),
-        format!("exe={}", exe.map(|p| format!("{p:?}")).unwrap_or_else(|| "unavailable".into())),
+        format!(
+            "exe={}",
+            exe.map(|p| format!("{p:?}"))
+                .unwrap_or_else(|| "unavailable".into())
+        ),
     ]
 }
 
@@ -370,7 +394,10 @@ mod tests {
     #[test]
     fn one_line_escapes_controls_and_caps_length() {
         assert_eq!(one_line("a\nb\tc\rd"), "a b c d");
-        assert_eq!(one_line(&"x".repeat(MAX_LINE_CHARS + 50)).chars().count(), MAX_LINE_CHARS + 1);
+        assert_eq!(
+            one_line(&"x".repeat(MAX_LINE_CHARS + 50)).chars().count(),
+            MAX_LINE_CHARS + 1
+        );
     }
 
     #[test]
@@ -387,14 +414,21 @@ mod tests {
 
     #[test]
     fn parses_smaps_rollup_fields() {
-        let text = "Rss:               1000 kB\nPss:                800 kB\nPrivate_Dirty:      420 kB\n";
+        let text =
+            "Rss:               1000 kB\nPss:                800 kB\nPrivate_Dirty:      420 kB\n";
         assert_eq!(parse_smaps_rollup(text), (Some(800), Some(420)));
         assert_eq!(parse_smaps_rollup("Pss: nope kB\n"), (None, None));
     }
 
     #[test]
     fn finds_descendants_without_cycles() {
-        let mk = |pid, ppid| ProcInfo { pid, ppid, name: format!("p{pid}"), rss_kb: 1, threads: 1 };
+        let mk = |pid, ppid| ProcInfo {
+            pid,
+            ppid,
+            name: format!("p{pid}"),
+            rss_kb: 1,
+            threads: 1,
+        };
         let map = HashMap::from([
             (10, mk(10, 1)),
             (11, mk(11, 10)),
@@ -404,7 +438,10 @@ mod tests {
             (20, mk(20, 20)),
         ]);
         let kids = descendants_of(10, &map);
-        assert_eq!(kids.iter().map(|p| p.pid).collect::<Vec<_>>(), vec![11, 12, 13, 14]);
+        assert_eq!(
+            kids.iter().map(|p| p.pid).collect::<Vec<_>>(),
+            vec![11, 12, 13, 14]
+        );
         assert!(descendants_of(99, &map).is_empty());
         // A self-parented process (kernel thread) must never loop forever.
         assert!(descendants_of(20, &map).is_empty());

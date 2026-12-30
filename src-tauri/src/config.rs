@@ -102,7 +102,9 @@ pub struct Config {
 }
 
 fn home_dir() -> PathBuf {
-    std::env::var_os("HOME").map(PathBuf::from).unwrap_or_else(|| PathBuf::from("."))
+    std::env::var_os("HOME")
+        .map(PathBuf::from)
+        .unwrap_or_else(|| PathBuf::from("."))
 }
 
 pub fn config_dir() -> PathBuf {
@@ -167,14 +169,17 @@ pub fn save_config(path: &Path, config: &Config) -> Result<(), String> {
     if let Some(parent) = path.parent() {
         fs::create_dir_all(parent).map_err(|e| format!("create config dir: {e}"))?;
     }
-    let json = serde_json::to_string_pretty(config).map_err(|e| format!("serialize config: {e}"))?;
+    let json =
+        serde_json::to_string_pretty(config).map_err(|e| format!("serialize config: {e}"))?;
     let nanos = std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
         .map(|d| d.as_nanos())
         .unwrap_or(0);
     let tmp = path.with_file_name(format!(
         ".{}.tmp-{}-{nanos}",
-        path.file_name().and_then(|n| n.to_str()).unwrap_or("config.json"),
+        path.file_name()
+            .and_then(|n| n.to_str())
+            .unwrap_or("config.json"),
         std::process::id()
     ));
     let mut opts = fs::OpenOptions::new();
@@ -182,9 +187,12 @@ pub fn save_config(path: &Path, config: &Config) -> Result<(), String> {
     #[cfg(unix)]
     {
         use std::os::unix::fs::OpenOptionsExt;
-        opts.mode(0o600).custom_flags(libc::O_NOFOLLOW | libc::O_CLOEXEC);
+        opts.mode(0o600)
+            .custom_flags(libc::O_NOFOLLOW | libc::O_CLOEXEC);
     }
-    let mut file = opts.open(&tmp).map_err(|e| format!("create config temp: {e}"))?;
+    let mut file = opts
+        .open(&tmp)
+        .map_err(|e| format!("create config temp: {e}"))?;
     let write_result = file
         .write_all(json.as_bytes())
         .and_then(|_| file.sync_all());
@@ -206,14 +214,28 @@ mod tests {
 
     #[test]
     fn normalize_clamps_and_fixes_invalid_values() {
-        let mut s = Settings { local_volume: 250, remote_volume: 200, theme: "neon".into(), backend: "jack".into(), ..Settings::default() };
+        let mut s = Settings {
+            local_volume: 250,
+            remote_volume: 200,
+            theme: "neon".into(),
+            backend: "jack".into(),
+            ..Settings::default()
+        };
         s.normalize();
         assert_eq!(s.local_volume, 100);
         assert_eq!(s.remote_volume, 100);
         assert_eq!(s.theme, "default");
         assert_eq!(s.mode, "dark");
         assert_eq!(s.backend, "auto");
-        for theme in ["default", "ios", "cyberpunk", "catppuccin", "gruvbox", "windows10", "windows11"] {
+        for theme in [
+            "default",
+            "ios",
+            "cyberpunk",
+            "catppuccin",
+            "gruvbox",
+            "windows10",
+            "windows11",
+        ] {
             for mode in ["dark", "light"] {
                 s.theme = theme.into();
                 s.mode = mode.into();
@@ -226,21 +248,33 @@ mod tests {
 
     #[test]
     fn flatpak_normalizes_native_pipewire_preference_to_auto() {
-        let mut flatpak = Settings { backend: "pipewire".into(), ..Settings::default() };
+        let mut flatpak = Settings {
+            backend: "pipewire".into(),
+            ..Settings::default()
+        };
         flatpak.normalize_for_environment(true);
         assert_eq!(flatpak.backend, "auto");
-        let mut host = Settings { backend: "pipewire".into(), ..Settings::default() };
+        let mut host = Settings {
+            backend: "pipewire".into(),
+            ..Settings::default()
+        };
         host.normalize_for_environment(false);
         assert_eq!(host.backend, "pipewire");
     }
 
     #[test]
     fn legacy_theme_values_migrate_to_default_family_plus_mode() {
-        let mut s = Settings { theme: "light".into(), ..Settings::default() };
+        let mut s = Settings {
+            theme: "light".into(),
+            ..Settings::default()
+        };
         s.normalize();
         assert_eq!(s.theme, "default");
         assert_eq!(s.mode, "light");
-        let mut s = Settings { theme: "dark".into(), ..Settings::default() };
+        let mut s = Settings {
+            theme: "dark".into(),
+            ..Settings::default()
+        };
         s.normalize();
         assert_eq!(s.theme, "default");
         assert_eq!(s.mode, "dark");
@@ -271,7 +305,11 @@ mod tests {
         let path = dir.join("config.json");
         let _ = fs::remove_dir_all(&dir);
         fs::create_dir_all(&dir).unwrap();
-        fs::write(&path, r#"{"settings":{"local_volume":33},"sounds":[{"id":"a.mp3","name":"A"}]}"#).unwrap();
+        fs::write(
+            &path,
+            r#"{"settings":{"local_volume":33},"sounds":[{"id":"a.mp3","name":"A"}]}"#,
+        )
+        .unwrap();
         let mut cfg = load_config(&path);
         assert_eq!(cfg.settings.local_volume, 33);
         assert_eq!(cfg.settings.remote_volume, 100);
@@ -279,7 +317,10 @@ mod tests {
         assert_eq!(cfg.settings.mode, "dark");
         assert_eq!(cfg.sounds.len(), 1);
         assert_eq!(cfg.sounds[0].duration_ms, 0);
-        cfg.settings.stop_hotkey = Some(KeyBinding { code: "Escape".into(), label: "Esc".into() });
+        cfg.settings.stop_hotkey = Some(KeyBinding {
+            code: "Escape".into(),
+            label: "Esc".into(),
+        });
         save_config(&path, &cfg).unwrap();
         let reloaded = load_config(&path);
         assert_eq!(reloaded.settings.stop_hotkey.unwrap().code, "Escape");
