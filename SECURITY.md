@@ -2,7 +2,7 @@
 
 ## Reporting a vulnerability
 
-if you discover a security vulnerability in bubu, please report responsibly.
+If you discover a security vulnerability in bubu, please report responsibly.
 
 Do NOT open a public issue for security vulnerabilities.
 
