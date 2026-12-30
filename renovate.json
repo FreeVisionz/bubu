@@ -18,5 +18,14 @@
     "schedule": [
       "before 6am on the first day of the month"
     ]
-  }
+  },
+  "packageRules": [
+    {
+      "description": "TypeScript 7 needs svelte-check content-mapper migration; handle major upgrades manually",
+      "matchManagers": ["npm"],
+      "matchPackageNames": ["typescript"],
+      "matchUpdateTypes": ["major"],
+      "enabled": false
+    }
+  ]
 }
