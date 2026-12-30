@@ -53,7 +53,7 @@ jobs:
           cache: npm
       # tauri-build expects the configured frontendDist (../dist) to exist.
       - run: npm ci --no-audit --no-fund && npm run build
-      - uses: Swatinem/rust-cache@e9d7b9f1e587218970671bac74e5511ed9506e6a # v2.9.3
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
           workspaces: src-tauri -> target
       - run: cargo test --locked --manifest-path src-tauri/Cargo.toml
