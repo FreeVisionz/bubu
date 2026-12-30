@@ -2,9 +2,11 @@
 
 ![image](https://github.com/FreeVisionz/bubu/blob/6dd655b6c87e7cae5b3d470b48aa42da2fa10128/assets/128x128.png)
 
-Bubu, pronounced as "booboo", is an offline soundboard for Linux with a virtual microphone. Rust/Tauri 2 backend, Svelte 5 + Vite frontend, supports PipeWire and PulseAudio, runs on Wayland and X11. Source: <https://github.com/FreeVisionz/bubu>.
+bubu (pronounced "booboo") is an offline Linux soundboard with a virtual microphone, built with a Rust/Tauri 2 backend and a Svelte 5 + Vite frontend. It supports both PipeWire and PulseAudio and runs on Wayland and X11
 
-Play sounds into a virtual microphone so Discord, games and voice chat hear them, while you still hear them locally. Everything works without a network connection — there are no update checks, web fonts, CDNs or telemetry.
+## Core Purpose
+
+Play sounds into a virtual microphone so apps like Discord, games, and voice chats hear them, while you still hear them locally. Everything works without a network connection — no update checks, web fonts, CDNs, or telemetry.
 
 ## Download
 
@@ -12,22 +14,25 @@ Release binaries are on the [v0.1.0 release page](https://github.com/FreeVisionz
 
 ## Features
 
-- **Virtual microphone** — creates `bubu Virtual Sink`, `bubu Virtual Microphone` and a microphone loopback so your real voice + soundboard audio are mixed into the mic apps select. Toggle *Microphone in virtual mic* to pass your voice through or send only sounds.
-- **Two backends, auto-detected**
-  - **PipeWire** (native `pipewire` crate): creates a null sink + virtual source, owns its own links, opens two 48 kHz f32 streams (virtual mic + local monitor), and enumerates/routes apps from the PipeWire registry.
-  - **PulseAudio** (`pactl` + `libpulse-simple`): loads `module-null-sink`, `module-remap-source` and `module-loopback`, moves sink-inputs/source-outputs, and unloads its modules on exit (also on SIGTERM/SIGINT). Stale `bubu` modules from a crash are cleaned on next start (only exact bubu module types/names are touched). Inside the Flatpak sandbox this is the only backend: `Auto` selects it over the sandboxed PulseAudio socket (which PipeWire desktops provide via pipewire-pulse), and the native PipeWire option is hidden because Flatpak only offers an unscoped whole-graph PipeWire socket permission.
-  - Selectable from a styled dropdown in Settings; changing the preference prompts **Restart bubu?** (Later keeps the choice with a clickable pending-restart note; Restart now reloads the app through Tauri's clean restart path, so PulseAudio modules/PipeWire nodes shut down and the new backend starts). Outside Flatpak, Auto prefers PipeWire and falls back to PulseAudio.
-- **Audio engine** — Symphonia decodes `mp3`, `wav`, `aiff`, `caf`, `flac`, `ogg`/`vorbis`, `opus` (pure-Rust `symphonia-opus`), `mka`/`mkv`, `m4a`/`aac`, `alac` and `webm`, resampling incrementally to 48 kHz stereo f32. Clips up to **10 minutes** are accepted. Short clips (≤30 s) decode once into a bounded **32 MiB LRU PCM cache** and preload for instant hotkeys. Longer clips are **stream-validated at import and stream-decoded during playback** through a 2-second ring buffer (~768 KiB per voice, decoded on a worker thread) instead of allocating their full PCM: at most four streaming voices overlap, active in-memory voice PCM is capped at **64 MiB**, and finished/stopped streams cancel their decoder thread promptly. A stalled target (broken output stream) stops holding back the ring after 500 ms and resyncs if it recovers. Mid-stream decode errors and early EOF more than 1 s short of the expected duration (truncated/changed file) stop the now-playing marker and raise a UI notice. Durations are persisted/probed from headers (headerless files are stream-measured once). PipeWire streams render exactly the server's requested frames per graph cycle (256-frame latency hint) and pause after ~1 s of silence. PulseAudio players write 256-frame blocks with a 20 ms target buffer and park on a condvar when idle instead of mixing silence. The now-playing tracker emits Tauri events from its own thread so hotkey dispatch never waits on the UI.
-- **Sound library** — icon buttons in the toolbar add files/folders, clear the library, refresh, switch grid/list and stop all sounds; native file/folder dialogs are used (never Dolphin/`xdg-open`). Folder import recurses up to depth 8, stops at 1000 directories / 500 audio files (directory stacks are capped during traversal), skips hidden entries and symlinks. Imports reject files over 1 GiB, reserve destinations with `create_new`/`O_NOFOLLOW` (no overwrite or symlink following), and clean up partial files on failure. Files are copied to `~/.local/share/bubu/library`; duplicates get a `-2` suffix and display names are disambiguated. **REFRESH** rescans, re-probes durations and clears cached PCM so externally replaced files play their new content; **CLEAR** requires confirmation. Library mutations are serialised; scans ignore symlinks/non-regular files; deletes only touch direct regular children and commit metadata only after the file removal succeeds; the library directory itself must be a real directory.
-- **Global hotkeys** — bind any single physical key to a sound or to *STOP ALL*. On both Wayland and X11 bubu reads `/dev/input/event*` read-only via evdev, never grabbing devices, so typing and games are unaffected. Hardened: read-only `O_RDONLY | O_CLOEXEC | O_NONBLOCK` opens (no write access, no `EVIOCGRAB`), `poll(2)` instead of busy-waiting, keyboard-capability filtering with a 32-device cap, a bounded dispatcher queue (excess synthetic input is dropped instead of growing memory), unbound keys dropped before dispatch, no key logs and no device names exposed in status/UI/debug, and a 2 s rescan that picks up hot-plugged keyboards, releases unplugged ones and retries a reader that exited on a transient error. If evdev is unavailable, it falls back to X11 `XGrabKey` (X11 sessions only), where the connection socket and a wake socket are polled with zero idle wakeups, grab errors are reported instead of leaving a dead listener, and server autorepeat is filtered so a held key plays once. Hotkeys work while bubu is unfocused.
-- **Application routing** — lists other apps that are playing audio or using a microphone and lets you attach/detach them:
-  - attach a microphone user → old mic links are removed and it records the bubu virtual microphone instead (detaching restores the real mic links/default source);
-  - attach a playback app → its old output links are removed and it is mixed exclusively into the virtual mic sink (detaching restores the previous/default sink links on PipeWire, or moves it back on PulseAudio);
-  *Allow multiple output apps* limits playback attachments to one when unchecked.
-- **UI** — grid/list library views with a visible, draggable scrollbar whose transparent trough matches the panel background exactly; a gear button in the header shows/hides the settings sidebar to reclaim width; the sidebar panel spans the full window height and has its own scrollbar, holding both Settings and the Applications list. Toolbar and sound actions are compact icon buttons with tooltips and aria-labels: folder/files, clear library, refresh, list/grid view, stop all, bind, clear hotkey and stop. **Seven theme families** — Default (green/gold from the app icon), iOS, Cyberpunk, Catppuccin, Gruvbox, Windows 10 and Windows 11 — are selectable from a palette dropdown (keyboard navigable with arrows/Home/End/Esc), and **every family has both a dark and a light palette** selected solely by the sun/moon button next to the gear. Configs from older versions that stored `theme: "dark"`/`"light"` migrate automatically to `theme: "default"` plus `mode: dark`/`light`. All palettes drive CSS variables including scrollbars and volume sliders. The footer shows both the active backend (`Backend: PipeWire` / `PulseAudio`) and hotkey type (`Hotkeys: evdev` / `x11`) without device listing. The **audio backend dropdown** is a themed custom menu with an equalizer glyph, rotating chevron, descriptions and keyboard navigation (arrows/Home/End/Enter/Esc); selecting a different preference opens a themed **Restart bubu?** confirmation modal (focus-trapped, Esc = Later, buttons disabled while restarting), and declining leaves a clickable *Restart bubu to apply …* hint. Motion uses trimmed transitions.dev tokens with one-shot transform/opacity/color transitions only: sidebar reveal, palette/backend menu scale/fade, modal fade + dialog rise, toast fly/fade, view-switch fade, button press/hover, checkbox pop and playing-dot pop; the sidebar grid change is not animated (no per-frame layout recalculation), nothing loops indefinitely, and `prefers-reduced-motion` zeroes durations. The webview right-click menu is blocked and DevTools is disabled.
-- **Debug report** — when *Debug (allow text export)* is enabled, **Export debug info** writes a mode-0600 text report (symlinks/FIFOs rejected) with version/build/profile, process uptime/exe, session and WebKit/NVIDIA flags, runtime socket presence, tool versions (`pactl`, `pipewire`, `wireplumber`), bubu + WebKit helper process RSS/PSS/Private_Dirty tree, config/library/cache summaries, settings, configured vs startup backend preference, backend engine diagnostics (PipeWire node/link/stream counts or PulseAudio module IDs/player threads/mixer state), filtered `pactl info`, hotkey counts, every sound's duration/file size/cache state/hotkey/playing flag, now-playing entries and application routing state.
-- **Tray** — *Minimize to tray* hides on close; tray icon (StatusNotifierItem via `ksni`) has Show/Quit. Closing without that option exits normally.
-- **Resource tuning** — WebKitGTK runs incognito (no cache/cookie disk writes), WebGL off, JavaScriptCore JIT off (`JSC_useJIT=0`; measured ~18 MiB less WebProcess PSS, also removes executable JIT pages), DMA-BUF disabled on NVIDIA (known blank-window/VRAM-leak path) while kept on Intel/AMD, and the *Hardware acceleration* checkbox switches to pure software WebKit compositing at the next start. Memory is bounded: 32 MiB PCM cache, 64 MiB active in-memory voices, and at most 4 streaming voices (each a fixed 2 s ring, ~768 KiB) instead of full PCM for long clips; clips >30 s are never preloaded. PulseAudio players sleep when idle; the apps panel polls only while the window is focused (5 s, single `pactl -f json list`, no re-render when unchanged) and volume drags coalesce to one IPC call per frame. GTK overlay scrolling is disabled so scrollbars stay visible/draggable. PipeWire idle streams pause after ~1 s. No animations loop indefinitely; the theme menu is kept mounted but `inert` while closed and no `will-change` layers are pinned. Release profile uses `opt-level = "s"`, LTO, single codegen unit, `panic = "abort"`, stripped binary.
+- **Virtual microphone** — creates `bubu Virtual Sink`, `bubu Virtual Microphone`, and a mic loopback that mixes your real voice + soundboard audio. Toggle "Microphone in virtual mic" to pass voice through or send sounds only.
+
+- **Two auto-detected backends** — native PipeWire (via the `pipewire` crate) or PulseAudio (`pactl` + `libpulse-simple`). Selectable in Settings; switching prompts a "Restart bubu?" modal.
+
+- **Audio engine** — Symphonia decodes mp3, wav, aiff, caf, flac, ogg/vorbis, opus, mka/mkv, m4a/aac, alac, webm. Clips up to 10 minutes accepted. Short clips (≤30 s) decode into a bounded 32 MiB LRU PCM cache for instant hotkeys; longer clips stream through a 2-second ring buffer (~768 KiB per voice), with at most four streaming voices and 64 MiB active-voice cap.
+
+- **Sound library** — toolbar icon buttons add files/folders, clear, refresh, switch grid/list, stop all. Folder import recurses up to depth 8, capped at 1000 directories / 500 audio files; skips hidden entries and symlinks. Files are copied to `~/.local/share/bubu/library`.
+
+- **Global hotkeys** — bind any single physical key to a sound or STOP ALL. Reads `/dev/input/event*` read-only via evdev on both Wayland and X11 (no device grabbing). Hardened: no key logs, no device names exposed, bounded dispatcher queue, 2 s rescan for hot-plugged keyboards. Falls back to X11 `XGrabKey` if evdev is unavailable.
+
+- **Application routing** — lists apps playing audio or using a mic and lets you attach/detach them. Attaching a mic user swaps its input to the virtual mic; attaching a playback app mixes it exclusively into the virtual sink.
+
+- **UI** — grid/list library views, collapsible settings sidebar, seven theme families (Default, iOS, Cyberpunk, Catppuccin, Gruvbox, Windows 10/11), each with dark and light palettes. Footer shows active backend and hotkey type. Reduced-motion support.
+
+- **Debug report** — "Export debug info" writes a mode-0600 text report with version, process stats, tool versions, config/library summaries, and backend diagnostics.
+
+- **Tray** — minimize-to-tray via StatusNotifierItem (`ksni`), with Show/Quit.
+
+- **Resource tuning** — WebKitGTK runs incognito, WebGL off, JSC JIT off, DMA-BUF disabled on NVIDIA. Bounded memory: 32 MiB PCM cache, 64 MiB active voices, max 4 streaming voices. Release profile uses `opt-level = "s"`, LTO, single codegen unit, `panic = "abort"`, stripped binary.
 
 ## Requirements
 
@@ -79,39 +84,39 @@ cd src-tauri && cargo clippy --all-targets -- -D warnings
 6. Click the gear button in the header to hide or show the Settings sidebar; the library widens when it is hidden. Both the library and the sidebar have visible scrollbars for large libraries/short windows. Use the trash icon to clear all imported sounds (with confirmation) and the refresh icon to pick up externally added, deleted or replaced library files. The palette button opens the theme dropdown (Default, iOS, Cyberpunk, Catppuccin, Gruvbox, Windows 10/11); the sun/moon button toggles dark/light for whichever theme is active. The audio backend dropdown prompts **Restart bubu?** when changed; choose **Later** to keep the saved choice and use the gold *Restart bubu to apply …* hint when ready, or **Restart now** to reload on the new backend.
 7. Enable **Debug (allow text export)** in Settings and click **Export debug info** to save a detailed troubleshooting report; no network access is involved.
 
-Files and settings:
+## Files and settings:
 
 - Library: `~/.local/share/bubu/library`
 - Config: `~/.config/bubu/config.json` (atomic writes)
 - Virtual devices: sink `bubu_sink`, mic `bubu_mic` (PulseAudio fallback mic source is `bubu_sink.monitor` if `module-remap-source` is unavailable)
 
-## Architecture
+## Project Layout
 
 ```
 src/                       Svelte 5 (runes) + TypeScript UI
   main.ts                  mounts Svelte, blocks the webview context menu
-  App.svelte               state, events, dialogs, drag & drop, key capture, settings show/hide
+  App.svelte               state, events, dialogs, drag & drop, key capture, settings
   lib/api.ts               typed invoke wrappers
-  lib/components/          SoundItem, SettingsPanel (embeds AppsPanel), AppsPanel, BackendSelect
+  lib/components/          SoundItem, SettingsPanel, AppsPanel, BackendSelect
 src-tauri/src/
   main.rs                  Tauri setup, tray, window close-to-tray, signal shutdown
-  webkit.rs                WebKitGTK/GTK env tuning before GTK init (incognito, GPU flags, visible scrollbars)
-  state.rs                 AppState: library, bounded folder walk, PCM cache, backend, tracker, hotkeys, debug report
-  diagnostics.rs           read-only environment/process/tool diagnostics for the debug report
+  webkit.rs                WebKitGTK/GTK env tuning before GTK init
+  state.rs                 AppState: library, folder walk, PCM cache, backend, tracker
+  diagnostics.rs           read-only environment/process/tool diagnostics
   config.rs                Settings/Config JSON
   commands.rs              Tauri IPC commands
-  audio/decode.rs          Symphonia streaming decode/resample → buffered short clips or 2 s ring streams
-  audio/mixer.rs           voice pool mixer (memory + streaming voices, per-target cursors, clip, retire)
+  audio/decode.rs          Symphonia streaming decode/resample
+  audio/mixer.rs           voice pool mixer (memory + streaming voices)
   audio/tracker.rs         now-playing tracker + UI events
   backend/mod.rs           backend trait, detection, start
-  backend/pipewire.rs      native PipeWire engine (sink/mic, streams, registry, links)
-  backend/pulse.rs         PulseAudio engine (pactl modules/routing + pa_simple players)
-  hotkeys/keymap.rs        W3C code ↔ evdev code table + labels
+  backend/pipewire.rs      native PipeWire engine
+  backend/pulse.rs         PulseAudio engine (pactl + libpulse-simple)
+  hotkeys/keymap.rs        W3C code <-> evdev code table + labels
   hotkeys/evdev.rs         read-only keyboard listener
   hotkeys/x11.rs           XGrabKey fallback
   hotkeys/mod.rs           binding state + listener selection
-packaging/                 desktop entry, AppStream metainfo, AppImage fallback script, Flatpak manifest+sources, AUR PKGBUILD
-docs/PACKAGING.md          verified packaging/test notes: deb/rpm/AppImage, Flatpak, AUR, releases
+packaging/                 desktop entry, AppStream metainfo, AppImage script, Flatpak, AUR
+docs/PACKAGING.md          verified packaging/test notes
 ```
 
 Design choices worth knowing:
@@ -123,16 +128,19 @@ Design choices worth knowing:
 
 ## Known limits
 
-- Global hotkeys are single keys; modifier chords and multi-key PTT are not implemented. The *PTT (push-to-talk)* row from the mock-up was deliberately left out rather than faked.
-- **Wayland hotkeys decision**: bubu stays with hardened evdev rather than adding an XDG `GlobalShortcuts` portal backend. Research on Plasma 6/KDE portal showed the portal requires an interactive consent dialog per session, treats `preferred_trigger` as advisory (KDE may store the default inactive until accepted), represents triggers as XDG accelerator strings rather than arbitrary physical single keys, varies across desktops, and needs an async D-Bus stack; bubu's core UX is instant in-app binding of any physical key. evdev works uniformly on Wayland and X11 without a compositor dialog; the portal remains a possible opt-in fallback for sessions that deny evdev access. Without read access to `/dev/input/event*` and outside X11, hotkeys are unavailable because the kernel permission cannot be bypassed without a privileged helper or portal approval.
+- **Hotkeys** are single keys only (no `modifier chords` or `multi-key PTT`).
+
+- **Wayland hotkeys** use hardened evdev rather than an XDG `GlobalShortcuts` portal backend.
+
 - Attachments are tied to the app's current PipeWire node / PulseAudio stream index; restarting the app requires re-attaching.
-- Soundboard clips longer than 10 minutes are rejected. Clips up to 30 s preload within the 32 MiB PCM cache; longer clips stream from disk through bounded 2 s ring buffers with at most four overlapping streams (a fifth replaces the oldest streaming voice). First-play streaming latency includes header open + a small (~43 ms) prefill wait capped at 60 ms; a corrupt stream stops and reports instead of silently truncating.
-- On NVIDIA, hardware acceleration keeps WebKit's shared-memory compositing path (`WEBKIT_DISABLE_DMABUF_RENDERER=1`) because WebKitGTK's DMA-BUF path is unreliable there; Intel/AMD keep the DMA-BUF path. The UI checkbox forces full software rendering at the next launch.
-- PulseAudio backend requires `pactl` at runtime (`pulseaudio-utils` on Debian/Ubuntu/Fedora, `libpulse` on Arch; AppImage bundles it); each invocation times out after 3 s and is killed as a process group.
-- Native PipeWire is intentionally unavailable inside the Flatpak sandbox (`Auto` and `PulseAudio` work); this avoids requesting `--filesystem=xdg-run/pipewire-0`, which grants access to the entire PipeWire graph.
-- The AppImage bundles fallback copies of excludelist libraries (`libpipewire`, `libfribidi`, `libharfbuzz`, `libfreetype`, `libfontconfig`) that load only if missing on the host, plus `pactl`. Host glibc, GPU/EGL/OpenGL drivers and X11/Wayland display libraries are still required (AppImage excludelist).
-- Folder import accepts at most 500 audio files, depth 8 and 1000 directories per pick; larger trees return an explanatory error instead of stalling the UI.
-- Decoded streams are capped at 10 minutes; long clips are stream-validated at import (CPU only, memory bounded) and validated files are fully decoded before being accepted, so broken files never enter the library. Imported source files over 1 GiB are rejected. **REFRESH** invalidates cached PCM so externally replaced files are re-read and re-probed.
+
+- **Clips** longer than 10 minutes are rejected.
+
+- Native PipeWire is intentionally unavailable inside the Flatpak sandbox.
+
+- On NVIDIA, hardware acceleration keeps WebKit's shared-memory compositing path.
+
+- **Folder import caps**: 500 audio files, depth 8, 1000 directories per pick.
 
 ## License
 
