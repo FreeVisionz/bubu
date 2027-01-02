@@ -36,3 +36,7 @@ Out of scope:
 - Hotkey listener opens `/dev/input/event*` read-only, never grabs devices.
 - Filesystem operations reject symlinks, enforce size/time caps, and write atomically.
 
+## Dependency scanning
+
+CI scans dependencies with OSV-Scanner on pull requests, pushes to `main`, and a weekly schedule (plus CodeQL). Time-limited exceptions for advisories with no fixed upstream release live in `src-tauri/osv-scanner.toml` and expire so they are re-reviewed.
+
